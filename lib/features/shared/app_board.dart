@@ -63,6 +63,7 @@ class AppBoard extends ConsumerWidget {
       pieceSet: s.pieceSet,
       showCoordinates: showCoordinates && s.showCoordinates,
       animate: animate,
+      haptics: s.haptics && onSquareTap != null,
     );
   }
 }

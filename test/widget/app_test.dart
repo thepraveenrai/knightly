@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -73,7 +74,7 @@ void main() {
 
     await tester.tap(find.text('Profile').last);
     await tester.pumpAndSettle();
-    expect(find.text('No games yet'), findsOneWidget);
+    expect(find.text('Achievements'), findsOneWidget);
 
     await tester.tap(find.text('Play').last);
     await tester.pumpAndSettle();
@@ -235,7 +236,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('lesson-done')));
     await tester.pumpAndSettle();
-    expect(find.text('1 of 15 lessons'), findsOneWidget);
+    expect(find.text('1 of 30 lessons'), findsOneWidget);
   });
 
   testWidgets('Puzzles: solve a mate-in-1 and the rating goes up', (
@@ -320,6 +321,32 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
     expect(find.text('Play Rook-ie'), findsOneWidget);
+  });
+
+  testWidgets('a move gives haptic feedback', (tester) async {
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') {
+          calls.add(call.arguments as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await pumpApp(tester);
+    await openPassAndPlay(tester);
+    await tester.tapAt(squareCenter(tester, 'e2'));
+    await tester.pump();
+    await tester.tapAt(squareCenter(tester, 'e4'));
+    await tester.pumpAndSettle();
+    expect(calls, contains('HapticFeedbackType.selectionClick'));
   });
 
   testWidgets('board renders a read-only position', (tester) async {

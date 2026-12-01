@@ -113,6 +113,7 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
                         children: [
                           AppBoard(
                             key: const ValueKey('lesson-board'),
+                            orientation: s.playerSide,
                             position: s.game.position,
                             interactiveSide: s.movableSide,
                             selected: state.selected,

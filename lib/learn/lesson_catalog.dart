@@ -1,11 +1,17 @@
+import 'courses_advanced.dart';
 import 'courses_beginner.dart';
+import 'courses_intermediate.dart';
 import 'lesson_models.dart';
 
 export 'lesson_models.dart';
 
 /// Every course in the app, in learning order.
 abstract final class LessonCatalog {
-  static const courses = <Course>[...beginnerCourses];
+  static const courses = <Course>[
+    ...beginnerCourses,
+    ...intermediateCourses,
+    ...advancedCourses,
+  ];
 
   static Iterable<Lesson> get allLessons => courses.expand((c) => c.lessons);
 

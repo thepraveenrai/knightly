@@ -157,7 +157,7 @@ run on device/emulator.
   achievements and game history
 - Deferred: clocks and draw offers (Phase 5 polish)
 
-### Phase 3 — Learning ✅ (beginner path; more courses to come)
+### Phase 3 — Learning ✅
 - Lessons as type-checked Dart data (not JSON) — a test replays every lesson
   and proves every position/move legal and every mate a mate
 - Step types: explain, square quiz (answers from the rules engine), guided
@@ -168,18 +168,26 @@ run on device/emulator.
   discovered attacks); a Dart mate solver proves mates are exact and accepts
   any correct mating line; Elo puzzle rating (first attempt only), day
   streak, accuracy, daily puzzle, level-matched practice
-- Next: Intermediate/Advanced courses; a much larger bundled puzzle set
+- 30 lessons across Beginner, Intermediate (tactics, openings) and Advanced
+  (strategy, endgames); Black-side lessons flip the board
+- Next: a much larger bundled puzzle set (lichess puzzle database, CC0)
   (the lichess puzzle database is CC0)
 
-### Phase 4 — Intelligence
-- Post-game analysis: engine evaluation per move, classification
-  (brilliant / good / inaccuracy / mistake / blunder / missed win)
-- Plain-language explanations ("this hangs your bishop", "allows Qxf7#")
-- Evaluation graph, key-moment navigation, "retry this position"
-- Personalised recommendations (weak themes → lessons and puzzles)
+### Phase 4 — Intelligence ✅
+- Win-probability model; classes: great, best, excellent, good, inaccuracy,
+  mistake, missed win, blunder; per-player accuracy
+- Explanations of what the better move achieves and what the played move
+  allowed; key moments; "Find a better move" practice
+- Eval graph, move strip, best-move arrows; personalised recommendations
+- Engine pass on device (depth 12 / 220 ms, MultiPV 2), cached per game
 
-### Phase 5 — Polish
-- Profile, stats, achievements, rating history
-- Sound design, haptics, refined animations
-- Board & piece themes; accessibility (screen reader move announcements)
-- Performance profiling, release builds, store assets
+### Phase 5 — Polish (in progress)
+- ✅ Profile stats, 8 achievements, progress over time (puzzle rating and
+  game-accuracy trends)
+- ✅ 12 board themes, 8 piece sets (incl. the original Knightly set drawn
+  from the logo), 6 piece colour palettes
+- ✅ Haptics (move, capture, check) with a setting; performance pass
+- ☐ Sound effects (needs audio assets)
+- ☐ Clocks and draw offers
+- ☐ Accessibility: screen-reader move announcements
+- ☐ Store assets, signing and Play Store / App Store release builds

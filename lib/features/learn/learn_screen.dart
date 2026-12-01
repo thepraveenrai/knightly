@@ -14,16 +14,6 @@ import '../../learn/lesson_catalog.dart';
 class LearnScreen extends ConsumerWidget {
   const LearnScreen({super.key});
 
-  /// Courses planned for later updates, shown as a preview.
-  static const upcoming = [
-    (CourseLevel.intermediate, 'Tactics: Forks, Pins & Skewers'),
-    (CourseLevel.intermediate, 'Opening Principles'),
-    (CourseLevel.intermediate, 'Classic Checkmate Patterns'),
-    (CourseLevel.advanced, 'Pawn Structures'),
-    (CourseLevel.advanced, 'Positional Play & Planning'),
-    (CourseLevel.advanced, 'Essential Endgames'),
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
@@ -70,7 +60,7 @@ class LearnScreen extends ConsumerWidget {
               ),
               const SizedBox(height: Space.xs),
               Text(
-                next?.title ?? 'Beginner path complete!',
+                next?.title ?? 'Every course complete!',
                 style: text.headlineSmall?.copyWith(
                   color: KnightlyColors.ivory,
                 ),
@@ -78,7 +68,7 @@ class LearnScreen extends ConsumerWidget {
               const SizedBox(height: Space.xxs),
               Text(
                 next == null
-                    ? 'New courses are on the way. Replay lessons for 3 stars.'
+                    ? 'Replay any lesson to earn 3 stars.'
                     : '${LessonCatalog.courseOf(next.id)!.title} · '
                           '${next.summary}',
                 style: text.bodyMedium?.copyWith(
@@ -101,32 +91,15 @@ class LearnScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: Space.xl),
-        _LevelHeader(level: CourseLevel.beginner),
-        for (final course in LessonCatalog.courses)
-          Padding(
-            padding: const EdgeInsets.only(bottom: Space.md),
-            child: _CourseCard(course: course, progress: progress),
-          ),
-        for (final level in [
-          CourseLevel.intermediate,
-          CourseLevel.advanced,
-        ]) ...[
-          const SizedBox(height: Space.md),
+        for (final level in CourseLevel.values) ...[
           _LevelHeader(level: level),
-          for (final (l, title) in upcoming)
-            if (l == level)
+          for (final course in LessonCatalog.courses)
+            if (course.level == level)
               Padding(
-                padding: const EdgeInsets.only(bottom: Space.sm),
-                child: KnightlyCard(
-                  padding: const EdgeInsets.all(Space.md),
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(title, style: text.titleSmall)),
-                      const Tag('Coming soon'),
-                    ],
-                  ),
-                ),
+                padding: const EdgeInsets.only(bottom: Space.md),
+                child: _CourseCard(course: course, progress: progress),
               ),
+          const SizedBox(height: Space.sm),
         ],
       ],
     );

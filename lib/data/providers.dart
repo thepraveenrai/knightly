@@ -102,3 +102,8 @@ final puzzleProgressProvider =
 final analysisRepositoryProvider = Provider<AnalysisRepository>(
   (ref) => SembastAnalysisRepository(ref.watch(databaseProvider)),
 );
+
+/// Accuracy of reviewed games, oldest first (refreshed after each review).
+final analysisSummariesProvider = FutureProvider<List<AnalysisSummary>>(
+  (ref) => ref.watch(analysisRepositoryProvider).summaries(),
+);

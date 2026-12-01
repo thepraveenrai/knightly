@@ -9,8 +9,11 @@ import '../../core/theme/knightly_colors.dart';
 import '../../core/theme/knightly_spacing.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/knightly_card.dart';
+import '../../core/widgets/sparkline.dart';
 import '../../data/providers.dart';
+import '../../data/puzzle_progress.dart';
 import '../../data/saved_game.dart';
+import '../../learn/lesson_catalog.dart';
 import '../play/bot_avatar.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -21,6 +24,9 @@ class ProfileScreen extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final stats = ref.watch(playerStatsProvider);
     final games = ref.watch(savedGamesProvider).value ?? const <SavedGame>[];
+    final puzzleStats =
+        ref.watch(puzzleProgressProvider).value?.$1 ?? const PuzzleStats();
+    final lessons = ref.watch(lessonProgressProvider).value ?? const {};
     final beatenBots = {
       for (final g in games)
         if (g.playerWon == true) g.botId,
@@ -39,8 +45,21 @@ class ProfileScreen extends ConsumerWidget {
         'Beat Knightfall',
         beatenBots.contains('knightfall'),
       ),
-      (Icons.extension_rounded, 'Puzzle Solver', false),
-      (Icons.school_rounded, 'Graduate', false),
+      (Icons.extension_rounded, 'Puzzle Solver', puzzleStats.solved >= 10),
+      (
+        Icons.local_fire_department_rounded,
+        'Week Streak',
+        puzzleStats.bestStreak >= 7,
+      ),
+      (Icons.star_rounded, 'Flawless', lessons.values.any((r) => r.stars == 3)),
+      (
+        Icons.school_rounded,
+        'Graduate',
+        LessonCatalog.courses
+            .where((c) => c.level == CourseLevel.beginner)
+            .expand((c) => c.lessons)
+            .every((l) => lessons.containsKey(l.id)),
+      ),
     ];
 
     return TabPage(
@@ -95,6 +114,9 @@ class ProfileScreen extends ConsumerWidget {
           'Wins, draws and losses count games against the computer.',
           style: text.bodySmall,
         ),
+        const SizedBox(height: Space.xl),
+        const SectionHeader(title: 'Your progress'),
+        _ProgressCard(games: games, puzzleStats: puzzleStats),
         const SizedBox(height: Space.xl),
         const SectionHeader(title: 'Achievements'),
         GridView.count(
@@ -271,4 +293,100 @@ class _Divider extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Container(width: 1, height: 32, color: KnightlyColors.outline);
+}
+
+/// Puzzle rating and game accuracy over time.
+class _ProgressCard extends ConsumerWidget {
+  const _ProgressCard({required this.games, required this.puzzleStats});
+
+  final List<SavedGame> games;
+  final PuzzleStats puzzleStats;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final byId = {for (final g in games) g.id: g};
+    final summaries = ref.watch(analysisSummariesProvider).value ?? const [];
+
+    // The human's accuracy in reviewed games against the computer.
+    final accuracy = [
+      for (final s in summaries)
+        if (byId[s.gameId] case final g?
+            when g.mode == GameMode.computer && g.playerSide != null)
+          ?(g.playerSide == Side.white ? s.white : s.black),
+    ];
+    final recent = accuracy.length <= 20
+        ? accuracy
+        : accuracy.sublist(accuracy.length - 20);
+    final avg = recent.isEmpty
+        ? null
+        : recent.reduce((a, b) => a + b) / recent.length;
+
+    final ratings = [
+      PuzzleStats.startRating.toDouble(),
+      for (final r in puzzleStats.ratingHistory) r.toDouble(),
+    ];
+    final ratingDelta = puzzleStats.rating - PuzzleStats.startRating;
+
+    Widget metric({
+      required String label,
+      required String value,
+      String? note,
+      required List<double> series,
+      required String empty,
+      required Color color,
+    }) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: Text(label, style: text.titleSmall)),
+            Text(value, style: text.headlineSmall),
+          ],
+        ),
+        if (note != null) Text(note, style: text.bodySmall),
+        const SizedBox(height: Space.xs),
+        if (series.length >= 2)
+          Sparkline(values: series, color: color)
+        else
+          Text(empty, style: text.bodySmall),
+      ],
+    );
+
+    return KnightlyCard(
+      key: const ValueKey('progress-card'),
+      child: Column(
+        children: [
+          metric(
+            label: 'Puzzle rating',
+            value: '${puzzleStats.rating}',
+            note: puzzleStats.ratingHistory.isEmpty
+                ? null
+                : '${ratingDelta >= 0 ? '+' : ''}$ratingDelta since you started',
+            series: ratings,
+            empty: 'Solve puzzles to see your rating trend.',
+            color: KnightlyColors.gold,
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: Space.md),
+            child: Divider(),
+          ),
+          metric(
+            label: 'Game accuracy',
+            value: avg == null ? '—' : '${avg.round()}%',
+            note: avg == null
+                ? null
+                : 'Average of your last ${recent.length} reviewed '
+                      '${recent.length == 1 ? 'game' : 'games'}',
+            series: recent,
+            empty:
+                'Review your games against the computer to track '
+                'your accuracy.',
+            color: KnightlyColors.success,
+          ),
+        ],
+      ),
+    );
+  }
 }

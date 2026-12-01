@@ -48,6 +48,9 @@ final class LessonSession {
   final Square? lastWrongSquare;
 
   LessonStep get step => lesson.steps[stepIndex];
+
+  /// The learner's side: whoever moves in the lesson's first position.
+  Side get playerSide => ChessGame.fromFen(lesson.steps.first.fen!).turn;
   bool get isLastStep => stepIndex == lesson.steps.length - 1;
   bool get isFinished => isLastStep && solved && pendingReply == null;
   double get progress => (stepIndex + (solved ? 1 : 0)) / lesson.steps.length;

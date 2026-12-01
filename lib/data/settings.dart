@@ -59,6 +59,7 @@ final class BoardSettings {
     this.pieceColors = PieceColors.original,
     this.showCoordinates = true,
     this.showLegalMoves = true,
+    this.haptics = true,
   });
 
   final BoardTheme boardTheme;
@@ -70,6 +71,9 @@ final class BoardSettings {
   final PieceColors pieceColors;
   final bool showCoordinates;
   final bool showLegalMoves;
+
+  /// Vibration feedback on moves.
+  final bool haptics;
 
   /// The set to draw with: [baseSet] in [pieceColors] when supported.
   PieceSet get pieceSet => effective(baseSet, pieceColors);
@@ -89,12 +93,14 @@ final class BoardSettings {
     PieceColors? pieceColors,
     bool? showCoordinates,
     bool? showLegalMoves,
+    bool? haptics,
   }) => BoardSettings(
     boardTheme: boardTheme ?? this.boardTheme,
     baseSet: baseSet ?? this.baseSet,
     pieceColors: pieceColors ?? this.pieceColors,
     showCoordinates: showCoordinates ?? this.showCoordinates,
     showLegalMoves: showLegalMoves ?? this.showLegalMoves,
+    haptics: haptics ?? this.haptics,
   );
 }
 
@@ -104,6 +110,7 @@ class BoardSettingsController extends Notifier<BoardSettings> {
   static const kColors = 'board.pieceColors';
   static const _kCoords = 'board.coordinates';
   static const _kLegal = 'board.legalMoves';
+  static const _kHaptics = 'board.haptics';
 
   SettingsStore get _store => ref.read(settingsStoreProvider);
 
@@ -116,6 +123,7 @@ class BoardSettingsController extends Notifier<BoardSettings> {
       pieceColors: PieceColors.byId(s.getString(kColors)),
       showCoordinates: s.getBool(_kCoords) ?? true,
       showLegalMoves: s.getBool(_kLegal) ?? true,
+      haptics: s.getBool(_kHaptics) ?? true,
     );
   }
 
@@ -144,6 +152,11 @@ class BoardSettingsController extends Notifier<BoardSettings> {
   void setShowLegalMoves(bool value) {
     state = state.copyWith(showLegalMoves: value);
     unawaited(_store.setBool(_kLegal, value));
+  }
+
+  void setHaptics(bool value) {
+    state = state.copyWith(haptics: value);
+    unawaited(_store.setBool(_kHaptics, value));
   }
 }
 

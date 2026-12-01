@@ -111,7 +111,8 @@ class ReviewController extends Notifier<ReviewState> {
 
       final cache = ref.read(analysisRepositoryProvider);
       var evals = await cache.evals(gameId);
-      if (evals == null || evals.length != game.moves.length + 1) {
+      final fresh = evals == null || evals.length != game.moves.length + 1;
+      if (fresh) {
         evals = await AnalysisRunner.evaluate(
           ref.read(chessEngineProvider),
           game,
@@ -121,10 +122,24 @@ class ReviewController extends Notifier<ReviewState> {
           },
         );
         if (evals == null || !ref.mounted) return;
-        unawaited(cache.save(gameId, evals).catchError((Object _) {}));
       }
       if (!ref.mounted) return;
       final analysis = GameAnalyzer.classify(game, evals);
+      if (fresh) {
+        unawaited(
+          cache
+              .save(
+                gameId,
+                evals,
+                whiteAccuracy: analysis.accuracy(Side.white),
+                blackAccuracy: analysis.accuracy(Side.black),
+              )
+              .then((_) {
+                if (ref.mounted) ref.invalidate(analysisSummariesProvider);
+              })
+              .catchError((Object _) {}),
+        );
+      }
       // Open on the first key moment so the review starts where it matters.
       final firstKey = analysis.keyMoments.firstOrNull;
       state = state.copyWith(

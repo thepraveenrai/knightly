@@ -165,6 +165,18 @@ class SettingsScreen extends ConsumerWidget {
                   activeThumbColor: KnightlyColors.gold,
                   onChanged: c.setShowLegalMoves,
                 ),
+                const Divider(indent: Space.md, endIndent: Space.md),
+                SwitchListTile(
+                  key: const ValueKey('haptics-switch'),
+                  title: Text('Vibration', style: text.titleSmall),
+                  subtitle: Text(
+                    'Feel moves, captures and checks',
+                    style: text.bodySmall,
+                  ),
+                  value: s.haptics,
+                  activeThumbColor: KnightlyColors.gold,
+                  onChanged: c.setHaptics,
+                ),
               ],
             ),
           ),

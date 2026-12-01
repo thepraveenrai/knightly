@@ -1,4 +1,5 @@
 import 'package:dartchess/dartchess.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,6 +35,7 @@ class KnightlyBoard extends StatefulWidget {
     this.pieceSet = const GlyphPieceSet(),
     this.showCoordinates = true,
     this.animate = true,
+    this.haptics = false,
   });
 
   final Position position;
@@ -61,6 +63,9 @@ class KnightlyBoard extends StatefulWidget {
 
   /// Animate pieces when a single move is played forward.
   final bool animate;
+
+  /// Vibrate on moves, captures and checks played forward.
+  final bool haptics;
 
   @override
   State<KnightlyBoard> createState() => _KnightlyBoardState();
@@ -112,6 +117,21 @@ class _KnightlyBoardState extends State<KnightlyBoard>
       _moving = const {};
     }
     _skipNextAnimation = false;
+    if (widget.haptics && steppedForward) _buzz(old.position);
+  }
+
+  /// Tactile feedback: a tick for a move, firmer for a capture, strong for
+  /// check.
+  void _buzz(Position before) {
+    final captured =
+        widget.position.board.occupied.size < before.board.occupied.size;
+    if (widget.position.isCheck) {
+      HapticFeedback.heavyImpact();
+    } else if (captured) {
+      HapticFeedback.mediumImpact();
+    } else {
+      HapticFeedback.selectionClick();
+    }
   }
 
   /// If [move] was castling, the rook's hop as destination → origin.

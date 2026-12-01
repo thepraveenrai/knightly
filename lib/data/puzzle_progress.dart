@@ -12,6 +12,7 @@ final class PuzzleStats {
     this.streak = 0,
     this.bestStreak = 0,
     this.lastSolvedDay,
+    this.ratingHistory = const [],
   });
 
   static const startRating = 800;
@@ -28,6 +29,9 @@ final class PuzzleStats {
 
   /// `yyyy-mm-dd` of the last clean solve.
   final String? lastSolvedDay;
+
+  /// Rating after each rated attempt, oldest first (last 60 kept).
+  final List<int> ratingHistory;
 
   double? get accuracy => attempted == 0 ? null : solved / attempted;
 
@@ -64,8 +68,13 @@ final class PuzzleStats {
       streak = continues ? streak + 1 : 1;
       last = today;
     }
+    final newRating = rate(rating, puzzleRating, won: clean);
+    final history = [...ratingHistory, newRating];
     return PuzzleStats(
-      rating: rate(rating, puzzleRating, won: clean),
+      ratingHistory: history.length > 60
+          ? history.sublist(history.length - 60)
+          : history,
+      rating: newRating,
       attempted: attempted + 1,
       solved: solved + (clean ? 1 : 0),
       streak: streak,
@@ -81,6 +90,7 @@ final class PuzzleStats {
     'streak': streak,
     'bestStreak': bestStreak,
     'lastSolvedDay': lastSolvedDay,
+    'ratingHistory': ratingHistory,
   };
 
   factory PuzzleStats.fromJson(Map<String, Object?> j) => PuzzleStats(
@@ -90,6 +100,10 @@ final class PuzzleStats {
     streak: j['streak'] as int? ?? 0,
     bestStreak: j['bestStreak'] as int? ?? 0,
     lastSolvedDay: j['lastSolvedDay'] as String?,
+    ratingHistory: [
+      for (final r in (j['ratingHistory'] as List<Object?>?) ?? const [])
+        r! as int,
+    ],
   );
 }
 
