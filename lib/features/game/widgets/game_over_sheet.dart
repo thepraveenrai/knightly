@@ -11,6 +11,7 @@ Future<void> showGameOverSheet(
   required int moveCount,
   required VoidCallback onRematch,
   VoidCallback? onUndo,
+  VoidCallback? onReview,
   Side? playerSide,
   String? opponentName,
 }) {
@@ -21,6 +22,7 @@ Future<void> showGameOverSheet(
       moveCount: moveCount,
       onRematch: onRematch,
       onUndo: onUndo,
+      onReview: onReview,
       playerSide: playerSide,
       opponentName: opponentName,
     ),
@@ -33,6 +35,7 @@ class _GameOverSheet extends StatelessWidget {
     required this.moveCount,
     required this.onRematch,
     this.onUndo,
+    this.onReview,
     this.playerSide,
     this.opponentName,
   });
@@ -41,6 +44,7 @@ class _GameOverSheet extends StatelessWidget {
   final int moveCount;
   final VoidCallback onRematch;
   final VoidCallback? onUndo;
+  final VoidCallback? onReview;
 
   /// Set for games against the computer.
   final Side? playerSide;
@@ -88,21 +92,39 @@ class _GameOverSheet extends StatelessWidget {
               style: text.labelMedium?.copyWith(color: KnightlyColors.inkFaint),
             ),
             const SizedBox(height: Space.lg),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () {
-                  Navigator.pop(context);
-                  onRematch();
-                },
-                icon: const Icon(Icons.replay_rounded),
-                label: const Text('Play again'),
+            if (onReview != null) ...[
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: const ValueKey('review-game'),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    onReview!();
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: KnightlyColors.gold,
+                    foregroundColor: KnightlyColors.navy,
+                  ),
+                  icon: const Icon(Icons.insights_rounded),
+                  label: const Text('Review game'),
+                ),
               ),
-            ),
-            const SizedBox(height: Space.sm),
+              const SizedBox(height: Space.sm),
+            ],
             Row(
               children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      onRematch();
+                    },
+                    icon: const Icon(Icons.replay_rounded),
+                    label: const Text('Play again'),
+                  ),
+                ),
                 if (onUndo != null) ...[
+                  const SizedBox(width: Space.sm),
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () {
@@ -112,21 +134,12 @@ class _GameOverSheet extends StatelessWidget {
                       child: const Text('Take back'),
                     ),
                   ),
-                  const SizedBox(width: Space.sm),
                 ],
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('View board'),
-                  ),
-                ),
               ],
             ),
-            const SizedBox(height: Space.sm),
-            Text(
-              'Game review with move-by-move insights arrives soon.',
-              style: text.bodySmall,
-              textAlign: TextAlign.center,
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('View board'),
             ),
           ],
         ),

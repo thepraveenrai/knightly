@@ -42,6 +42,7 @@ class GameScreen extends ConsumerWidget {
           playerSide: setup.playerSide,
           opponentName: bot?.name,
           onRematch: controller.restart,
+          onReview: () => context.push(Routes.review(controller.gameId)),
           onUndo:
               next.reason == GameEndReason.resignation ||
                   next.reason == GameEndReason.checkmate

@@ -142,6 +142,9 @@ class GameController extends Notifier<GameViewState> {
   final GameSetup setup;
 
   late String _id;
+
+  /// Id of the saved game (for review).
+  String get gameId => _id;
   late DateTime _createdAt;
   final _selector = MoveSelector();
   final _random = math.Random();

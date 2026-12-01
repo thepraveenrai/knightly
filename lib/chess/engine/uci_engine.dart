@@ -134,6 +134,7 @@ class UciEngine implements ChessEngine {
 
   static Duration _searchBudget(SearchLimit limit) => switch (limit) {
     MoveTimeLimit(:final duration) => duration + searchGrace,
+    DepthTimeLimit(:final duration) => duration + searchGrace,
     _ => searchGrace + searchGrace,
   };
 

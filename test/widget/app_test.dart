@@ -274,6 +274,41 @@ void main() {
     expect(find.text('100%'), findsOneWidget);
   });
 
+  testWidgets('Review: finish a game and open the analysis', (tester) async {
+    await pumpApp(tester);
+    await openPassAndPlay(tester);
+    for (final (f, t) in [
+      ('f2', 'f3'),
+      ('e7', 'e5'),
+      ('g2', 'g4'),
+      ('d8', 'h4'),
+    ]) {
+      await tester.tapAt(squareCenter(tester, f));
+      await tester.pump();
+      await tester.tapAt(squareCenter(tester, t));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Black wins'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('review-game')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('review-summary')), findsOneWidget);
+    expect(find.text('accuracy'), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('eval-graph')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('nav-last')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('move-card')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Checkmate'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('nav-first')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Starting position'), findsOneWidget);
+  });
+
   testWidgets('board renders a read-only position', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

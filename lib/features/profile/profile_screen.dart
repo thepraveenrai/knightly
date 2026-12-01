@@ -215,8 +215,9 @@ class _HistoryTile extends StatelessWidget {
         background: color.withValues(alpha: 0.12),
       ),
       onTap: () => game.isFinished
-          ? _copyPgn(context)
+          ? context.push(Routes.review(game.id))
           : context.push(Routes.resume(game), extra: game),
+      onLongPress: () => _copyPgn(context),
     );
   }
 
@@ -237,11 +238,9 @@ class _HistoryTile extends StatelessWidget {
       ),
     );
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('PGN copied. Game review arrives in a later update.'),
-      ),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('PGN copied to clipboard.')));
   }
 }
 

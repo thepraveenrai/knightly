@@ -12,6 +12,7 @@ import '../features/play/computer_setup_screen.dart';
 import '../features/play/play_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/puzzles/puzzle_screen.dart';
+import '../features/review/review_screen.dart';
 import '../features/puzzles/puzzles_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/shell/app_shell.dart';
@@ -29,6 +30,8 @@ abstract final class Routes {
   static const settings = '/settings';
 
   static String lesson(String id) => '/lesson/$id';
+
+  static String review(String gameId) => '/review/$gameId';
 
   /// A puzzle, opened from [set] ("daily", "mix" or a theme name).
   static String puzzle(String id, {String set = 'mix'}) =>
@@ -79,6 +82,12 @@ GoRouter createRouter() => GoRouter(
         _branch(Routes.puzzles, const PuzzlesScreen()),
         _branch(Routes.profile, const ProfileScreen()),
       ],
+    ),
+    GoRoute(
+      path: '/review/:id',
+      parentNavigatorKey: _rootKey,
+      builder: (context, state) =>
+          ReviewScreen(gameId: state.pathParameters['id']!),
     ),
     GoRoute(
       path: '/puzzle/:id',

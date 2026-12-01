@@ -20,6 +20,15 @@ final class MoveTimeLimit extends SearchLimit {
   String get uci => 'movetime ${duration.inMilliseconds}';
 }
 
+/// Stops at whichever comes first: [depth] or [duration].
+final class DepthTimeLimit extends SearchLimit {
+  const DepthTimeLimit(this.depth, this.duration);
+  final int depth;
+  final Duration duration;
+  @override
+  String get uci => 'depth $depth movetime ${duration.inMilliseconds}';
+}
+
 final class NodesLimit extends SearchLimit {
   const NodesLimit(this.nodes);
   final int nodes;

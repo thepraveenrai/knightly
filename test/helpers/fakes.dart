@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:knightly/chess/chess.dart';
+import 'package:knightly/data/analysis_repository.dart';
 import 'package:knightly/data/game_repository.dart';
 import 'package:knightly/data/lesson_progress.dart';
 import 'package:knightly/data/puzzle_progress.dart';
@@ -82,6 +83,7 @@ List<Override> testOverrides({
     puzzleProgressRepositoryProvider.overrideWithValue(
       SembastPuzzleProgressRepository(db),
     ),
+    analysisRepositoryProvider.overrideWithValue(SembastAnalysisRepository(db)),
     botPacingProvider.overrideWithValue(Duration.zero),
     lessonReplyDelayProvider.overrideWithValue(Duration.zero),
   ];

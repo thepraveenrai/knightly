@@ -4,6 +4,7 @@ import 'package:sembast/sembast_io.dart';
 
 import '../chess/chess.dart';
 import '../learn/lesson_catalog.dart';
+import 'analysis_repository.dart';
 import 'game_repository.dart';
 import 'lesson_progress.dart';
 import 'puzzle_progress.dart';
@@ -96,3 +97,8 @@ final puzzleProgressProvider =
         yield await load();
       }
     });
+
+/// Cached engine evaluations for game reviews.
+final analysisRepositoryProvider = Provider<AnalysisRepository>(
+  (ref) => SembastAnalysisRepository(ref.watch(databaseProvider)),
+);
