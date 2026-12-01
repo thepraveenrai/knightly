@@ -12,12 +12,20 @@ class PlayerBar extends StatelessWidget {
     required this.side,
     required this.name,
     required this.game,
+    this.avatar,
+    this.thinking = false,
     this.pieceSet = const GlyphPieceSet(),
   });
 
   final Side side;
   final String name;
   final ChessGame game;
+
+  /// Replaces the default knight avatar (e.g. with a bot portrait).
+  final Widget? avatar;
+
+  /// Shows a "Thinking" indicator instead of "To move".
+  final bool thinking;
   final PieceSet pieceSet;
 
   @override
@@ -50,7 +58,7 @@ class PlayerBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _Avatar(side: side, active: toMove),
+          avatar ?? _Avatar(side: side, active: toMove),
           const SizedBox(width: Space.sm),
           Expanded(
             child: Column(
@@ -110,8 +118,12 @@ class PlayerBar extends StatelessWidget {
             duration: Motion.fast,
             child: toMove
                 ? _TurnPill(
-                    key: ValueKey(inCheck),
-                    label: inCheck ? 'Check' : 'To move',
+                    key: ValueKey((inCheck, thinking)),
+                    label: thinking
+                        ? 'Thinking…'
+                        : inCheck
+                        ? 'Check'
+                        : 'To move',
                     color: inCheck
                         ? KnightlyColors.danger
                         : KnightlyColors.navy,

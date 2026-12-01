@@ -46,3 +46,14 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Secrets — never commit
+.env
+.env.*
+*.keystore
+*.jks
+*.p12
+*.pem
+key.properties
+google-services.json
+GoogleService-Info.plist

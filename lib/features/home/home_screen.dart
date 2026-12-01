@@ -9,6 +9,7 @@ import '../../core/theme/knightly_spacing.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/knightly_card.dart';
 import 'chess_tips.dart';
+import 'continue_game_card.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, this.now});
@@ -31,7 +32,11 @@ class HomeScreen extends StatelessWidget {
       subtitle: 'Every move makes you better.',
       trailing: const LogoMark(),
       children: [
-        _QuickPlayCard(onStart: () => context.push(Routes.localGame)),
+        const ContinueGameCard(bottomSpacing: Space.md),
+        _QuickPlayCard(
+          onPlayComputer: () => context.push(Routes.computerSetup),
+          onPassAndPlay: () => context.push(Routes.localGame),
+        ),
         const SizedBox(height: Space.xl),
         const SectionHeader(title: 'Today'),
         _DailyPuzzleCard(onTap: () => context.go(Routes.puzzles)),
@@ -50,9 +55,13 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _QuickPlayCard extends StatelessWidget {
-  const _QuickPlayCard({required this.onStart});
+  const _QuickPlayCard({
+    required this.onPlayComputer,
+    required this.onPassAndPlay,
+  });
 
-  final VoidCallback onStart;
+  final VoidCallback onPlayComputer;
+  final VoidCallback onPassAndPlay;
 
   @override
   Widget build(BuildContext context) {
@@ -83,14 +92,14 @@ class _QuickPlayCard extends StatelessWidget {
               const Eyebrow('Quick play', color: KnightlyColors.gold),
               const SizedBox(height: Space.xs),
               Text(
-                'Pass & Play',
+                'Ready for a game?',
                 style: text.headlineMedium?.copyWith(
                   color: KnightlyColors.ivory,
                 ),
               ),
               const SizedBox(height: Space.xxs),
               Text(
-                'Two players, one device.\nNo internet needed.',
+                'Six bots from beginner to master,\nall on your device.',
                 style: text.bodyMedium?.copyWith(
                   color: KnightlyColors.ivory.withValues(alpha: 0.72),
                 ),
@@ -102,15 +111,24 @@ class _QuickPlayCard extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   FilledButton.icon(
-                    onPressed: onStart,
+                    onPressed: onPlayComputer,
                     style: FilledButton.styleFrom(
                       backgroundColor: KnightlyColors.gold,
                       foregroundColor: KnightlyColors.navy,
                     ),
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('Start game'),
+                    icon: const Icon(Icons.memory_rounded),
+                    label: const Text('Play Computer'),
                   ),
-                  const Tag.onDark('vs Computer soon', icon: Icons.memory),
+                  OutlinedButton(
+                    onPressed: onPassAndPlay,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: KnightlyColors.ivory,
+                      side: BorderSide(
+                        color: KnightlyColors.ivory.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: const Text('Pass & Play'),
+                  ),
                 ],
               ),
             ],

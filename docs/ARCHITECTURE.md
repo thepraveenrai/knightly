@@ -33,7 +33,7 @@ next one starts.
 | Navigation | **go_router** with `StatefulShellRoute` | Five-tab shell that preserves each tab's stack; deep-linkable routes for lessons/puzzles later. |
 | Chess rules | **dartchess** (lichess) | Immutable `Position`, full legal move generation, SAN/FEN/PGN, outcome detection, battle-tested by lichess mobile. Wrapped behind our own `ChessGame` model so it can be swapped. |
 | AI engine (Phase 2) | **Full-strength Stockfish (NNUE) bundled natively via FFI** | Powers every bot level (strength-limited for beginners), hints and post-game analysis. Runs in an isolate, fully offline. |
-| Persistence | `shared_preferences` now → **drift (SQLite)** in Phase 2 | Prefs for settings; drift for game history, lesson progress, puzzle stats (relational, queryable, migratable). |
+| Persistence | **sembast** (pure-Dart document store) | Games, progress and stats on-device; no code generation; tests run on any host. Large read-only content (puzzle DB) may use bundled SQLite later. |
 | Typography | **Fraunces** display serif + **Inter** UI sans, bundled as assets | Shipped inside the app; runtime font fetching is disabled. |
 | Content | Lessons, puzzle packs and opening book shipped as bundled assets | Large offline puzzle database; no downloads after install. |
 | Backend | **None** | The app is fully offline by product decision. |
@@ -68,7 +68,7 @@ next one starts.
 │      ChessGame · MoveRecord · GameStatus · (later)       │
 │      ChessEngine interface · Analysis · Puzzle · Lesson  │
 ├──────────────────────────────────────────────────────────┤
-│  data/  (Phase 2+) repositories, drift DB, asset loaders │
+│  data/  repositories (sembast), Stockfish adapter        │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -127,7 +127,7 @@ test/
 Each milestone ends with `flutter analyze` clean, all tests green, and a manual
 run on device/emulator.
 
-### Phase 1 — Foundation ← *current*
+### Phase 1 — Foundation ✅
 - Project scaffold, lints, folder structure
 - Knightly design system: palette, typography, spacing, cards, buttons
 - Five-tab navigation shell; Home screen; tasteful placeholders for other tabs
@@ -140,12 +140,22 @@ run on device/emulator.
   and a move list
 - Tests: rules, controller, widget smoke tests
 
-### Phase 2 — Gameplay
-- `ChessEngine` interface; beginner Dart bot; Stockfish (pending licence decision)
-- Difficulty ladder (≈ 6 named bots, beginner → master) with personality copy
-- Play-vs-AI screen: colour choice, thinking indicator, hints, takebacks
-- Game persistence (drift): resume in-progress game, game history
-- Optional clocks; resign / draw offers; PGN export
+### Phase 2 — Gameplay ✅ (needs on-device verification)
+- `ChessEngine` interface + generic `UciEngine` (pure Dart, transport-agnostic)
+  driving **Stockfish 19** via `multistockfish` (lichess), serialised searches,
+  MultiPV, Elo limiter
+- Six-bot ladder (400 → 2500). Bots up to 1200 use a **humanizer**: shallow
+  MultiPV search, softmax sampling by evaluation, occasional blunders (but never
+  a missed mate-in-one), so they feel like real beginners. Stronger bots use
+  Stockfish's UCI_Elo limiter. Natural "thinking" pacing.
+- Play-vs-Computer setup (opponent + colour) and a shared `GameScreen` for both
+  modes: thinking indicator, takebacks, resign, flip, PGN copy
+- **Hints**: full-strength engine suggestion drawn as an arrow, with a
+  plain-language explanation (`MoveExplainer`) and evaluation
+- Autosave every move with **sembast** (pure-Dart document store — no codegen,
+  testable on any host); "Continue game" on Home/Play; Profile stats,
+  achievements and game history
+- Deferred: clocks and draw offers (Phase 5 polish)
 
 ### Phase 3 — Learning
 - Lesson data format (JSON assets): steps with FEN, prompt, expected move(s),

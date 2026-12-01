@@ -1,25 +1,48 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
+import '../../chess/chess.dart';
 import '../../core/theme/knightly_colors.dart';
 import '../../core/theme/knightly_spacing.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/knightly_card.dart';
+import '../../data/providers.dart';
+import '../../data/saved_game.dart';
+import '../play/bot_avatar.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  static const achievements = [
-    (Icons.flag_rounded, 'First Victory'),
-    (Icons.castle_outlined, 'Castled!'),
-    (Icons.extension_rounded, 'Puzzle Solver'),
-    (Icons.local_fire_department_rounded, '7-Day Streak'),
-    (Icons.school_rounded, 'Graduate'),
-    (Icons.workspace_premium_rounded, 'Checkmate Artist'),
-  ];
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
+    final stats = ref.watch(playerStatsProvider);
+    final games = ref.watch(savedGamesProvider).value ?? const <SavedGame>[];
+    final beatenBots = {
+      for (final g in games)
+        if (g.playerWon == true) g.botId,
+    };
+
+    final achievements = [
+      (Icons.flag_rounded, 'First Victory', stats.wins > 0),
+      (Icons.sports_esports_rounded, '10 Games', stats.games >= 10),
+      (
+        Icons.military_tech_rounded,
+        'Beat Bishop Ada',
+        beatenBots.contains('ada'),
+      ),
+      (
+        Icons.workspace_premium_rounded,
+        'Beat Knightfall',
+        beatenBots.contains('knightfall'),
+      ),
+      (Icons.extension_rounded, 'Puzzle Solver', false),
+      (Icons.school_rounded, 'Graduate', false),
+    ];
+
     return TabPage(
       title: 'Profile',
       children: [
@@ -35,7 +58,9 @@ class ProfileScreen extends StatelessWidget {
                     Text('Player', style: text.headlineSmall),
                     const SizedBox(height: 2),
                     Text(
-                      'Your chess journey starts here',
+                      stats.games == 0
+                          ? 'Your chess journey starts here'
+                          : '${stats.games} games played',
                       style: text.bodySmall,
                     ),
                   ],
@@ -45,19 +70,24 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Space.md),
-        const KnightlyCard(
-          padding: EdgeInsets.symmetric(vertical: Space.md),
+        KnightlyCard(
+          padding: const EdgeInsets.symmetric(vertical: Space.md),
           child: Row(
             children: [
-              _Stat(value: '0', label: 'Games'),
-              _Divider(),
-              _Stat(value: '0', label: 'Wins'),
-              _Divider(),
-              _Stat(value: '0', label: 'Lessons'),
-              _Divider(),
-              _Stat(value: '0', label: 'Puzzles'),
+              _Stat(value: '${stats.games}', label: 'Games'),
+              const _Divider(),
+              _Stat(value: '${stats.wins}', label: 'Wins'),
+              const _Divider(),
+              _Stat(value: '${stats.draws}', label: 'Draws'),
+              const _Divider(),
+              _Stat(value: '${stats.losses}', label: 'Losses'),
             ],
           ),
+        ),
+        const SizedBox(height: Space.xs),
+        Text(
+          'Wins, draws and losses count games against the computer.',
+          style: text.bodySmall,
         ),
         const SizedBox(height: Space.xl),
         const SectionHeader(title: 'Achievements'),
@@ -68,18 +98,26 @@ class ProfileScreen extends StatelessWidget {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: [
-            for (final (icon, label) in achievements)
+            for (final (icon, label, unlocked) in achievements)
               KnightlyCard(
                 padding: const EdgeInsets.all(Space.sm),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, color: KnightlyColors.outline, size: 30),
+                    Icon(
+                      icon,
+                      color: unlocked
+                          ? KnightlyColors.gold
+                          : KnightlyColors.outline,
+                      size: 30,
+                    ),
                     const SizedBox(height: Space.xs),
                     Text(
                       label,
                       style: text.labelMedium?.copyWith(
-                        color: KnightlyColors.inkFaint,
+                        color: unlocked
+                            ? KnightlyColors.ink
+                            : KnightlyColors.inkFaint,
                       ),
                       textAlign: TextAlign.center,
                       maxLines: 2,
@@ -91,26 +129,108 @@ class ProfileScreen extends StatelessWidget {
         ),
         const SizedBox(height: Space.xl),
         const SectionHeader(title: 'Game history'),
-        KnightlyCard(
-          child: Column(
-            children: [
-              const Icon(
-                Icons.history_rounded,
-                color: KnightlyColors.inkFaint,
-                size: 32,
-              ),
-              const SizedBox(height: Space.xs),
-              Text('No games yet', style: text.titleSmall),
-              const SizedBox(height: 2),
-              Text(
-                'Your finished games and their reviews will appear here.',
-                style: text.bodySmall,
-                textAlign: TextAlign.center,
-              ),
-            ],
+        if (games.isEmpty)
+          KnightlyCard(
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.history_rounded,
+                  color: KnightlyColors.inkFaint,
+                  size: 32,
+                ),
+                const SizedBox(height: Space.xs),
+                Text('No games yet', style: text.titleSmall),
+                const SizedBox(height: 2),
+                Text(
+                  'Your games are saved here automatically.',
+                  style: text.bodySmall,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          )
+        else
+          KnightlyCard(
+            padding: const EdgeInsets.symmetric(vertical: Space.xs),
+            child: Column(
+              children: [
+                for (final (i, g) in games.take(30).indexed) ...[
+                  if (i > 0)
+                    const Divider(indent: Space.md, endIndent: Space.md),
+                  _HistoryTile(game: g),
+                ],
+              ],
+            ),
           ),
-        ),
       ],
+    );
+  }
+}
+
+class _HistoryTile extends StatelessWidget {
+  const _HistoryTile({required this.game});
+
+  final SavedGame game;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final bot = game.bot;
+    final title = bot == null ? 'Pass & Play' : 'vs ${bot.name}';
+    final moves = (game.uciMoves.length / 2).ceil();
+    final d = game.updatedAt;
+    final date = '${d.day}/${d.month}/${d.year}';
+
+    final (label, color) = switch ((game.isFinished, game.playerWon)) {
+      (false, _) => ('In progress', KnightlyColors.slate),
+      (true, true) => ('Won', KnightlyColors.success),
+      (true, false) => ('Lost', KnightlyColors.danger),
+      (true, null) when game.mode == GameMode.local => (
+        game.result,
+        KnightlyColors.slate,
+      ),
+      (true, null) => ('Draw', KnightlyColors.slate),
+    };
+
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: Space.md),
+      leading: bot == null
+          ? const IconBadge(icon: Icons.people_alt_outlined, size: 38)
+          : BotAvatar(bot: bot),
+      title: Text(title, style: text.titleSmall),
+      subtitle: Text('$date · $moves moves', style: text.bodySmall),
+      trailing: Tag(
+        label,
+        foreground: color,
+        background: color.withValues(alpha: 0.12),
+      ),
+      onTap: () => game.isFinished
+          ? _copyPgn(context)
+          : context.push(Routes.resume(game), extra: game),
+    );
+  }
+
+  Future<void> _copyPgn(BuildContext context) async {
+    final bot = game.bot;
+    String name(Side side) => bot == null
+        ? (side == Side.white ? 'White' : 'Black')
+        : side == game.playerSide
+        ? 'You'
+        : bot.name;
+    await Clipboard.setData(
+      ClipboardData(
+        text: game.toGame().toPgn(
+          white: name(Side.white),
+          black: name(Side.black),
+          date: game.createdAt,
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('PGN copied. Game review arrives in a later update.'),
+      ),
     );
   }
 }

@@ -172,6 +172,75 @@ final class ChessGame {
     return game;
   }
 
+  /// Plays a move in UCI notation (`e2e4`, `e7e8q`, castling as `e1g1`).
+  /// Returns `null` if it is malformed or illegal.
+  ChessGame? playUci(String uci) {
+    if (uci.length < 4) return null;
+    final from = Square.parse(uci.substring(0, 2));
+    var to = Square.parse(uci.substring(2, 4));
+    if (from == null || to == null) return null;
+    final promotion = uci.length > 4 ? Role.fromChar(uci[4]) : null;
+    // Accept the king-takes-rook castling encoding too.
+    final piece = pieceAt(from);
+    if (piece?.role == Role.king && pieceAt(to)?.color == piece?.color) {
+      to = Square.fromCoords(to.file > from.file ? File.g : File.c, from.rank);
+    }
+    return play(from, to, promotion: promotion);
+  }
+
+  /// Replays [uciMoves] from [startFen]; stops at the first illegal move.
+  factory ChessGame.fromUciMoves(String startFen, Iterable<String> uciMoves) {
+    var game = startFen == Chess.initial.fen
+        ? ChessGame.standard()
+        : ChessGame.fromFen(startFen);
+    for (final m in uciMoves) {
+      final next = game.playUci(m);
+      if (next == null) break;
+      game = next;
+    }
+    return game;
+  }
+
+  /// FEN of the starting position.
+  String get startFen => initial.fen;
+
+  /// Played moves in UCI notation (castling as king-two-squares).
+  List<String> get uciMoves => [for (final m in moves) m.uci];
+
+  /// Every legal move for the side to move, in UCI notation.
+  List<String> get legalUciMoves => [
+    for (final MapEntry(key: from, value: dests) in legalMoves.entries)
+      for (final to in dests)
+        if (isPromotion(from, to))
+          for (final r in const ['q', 'r', 'b', 'n']) '${from.name}${to.name}$r'
+        else
+          '${from.name}${to.name}',
+  ];
+
+  /// The game as PGN text.
+  String toPgn({
+    String white = 'White',
+    String black = 'Black',
+    DateTime? date,
+    String event = 'Knightly game',
+  }) {
+    final d = date ?? DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final headers = {
+      'Event': event,
+      'Site': 'Knightly',
+      'Date': '${d.year}.${two(d.month)}.${two(d.day)}',
+      'White': white,
+      'Black': black,
+      'Result': status.result == '½-½' ? '1/2-1/2' : status.result,
+      if (startFen != Chess.initial.fen) ...{'SetUp': '1', 'FEN': startFen},
+    };
+    final head = headers.entries
+        .map((e) => '[${e.key} "${e.value}"]')
+        .join('\n');
+    return '$head\n\n$sanLine ${headers['Result']}'.trim();
+  }
+
   /// Takes back the last move. Returns this game unchanged if there is none.
   ChessGame undo() {
     if (resignedBy != null) return ChessGame._(initial, moves);

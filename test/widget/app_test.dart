@@ -4,8 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:knightly/app/app.dart';
 import 'package:knightly/chess/chess.dart';
 import 'package:knightly/chessboard/chessboard.dart';
-import 'package:knightly/features/game/game_controller.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../helpers/fakes.dart';
 
 void main() {
   setUpAll(() {
@@ -13,17 +14,45 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
+  late FakeEngine engine;
+
   Future<void> pumpApp(WidgetTester tester) async {
+    engine = FakeEngine();
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const ProviderScope(child: KnightlyApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: testOverrides(engine: engine),
+        child: const KnightlyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Offset squareCenter(
+    WidgetTester tester,
+    String name, {
+    Side bottom = Side.white,
+  }) {
+    final rect = tester.getRect(find.byKey(const ValueKey('game-board')));
+    final s = rect.width / 8;
+    final sq = Square.fromName(name);
+    final col = bottom == Side.white ? sq.file : 7 - sq.file;
+    final row = bottom == Side.white ? 7 - sq.rank : sq.rank;
+    return rect.topLeft + Offset((col + 0.5) * s, (row + 0.5) * s);
+  }
+
+  Future<void> openPassAndPlay(WidgetTester tester) async {
+    await tester.tap(find.text('Play').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('start-pass-and-play')));
     await tester.pumpAndSettle();
   }
 
   testWidgets('boots to Home with five tabs', (tester) async {
     await pumpApp(tester);
-    expect(find.text('Pass & Play'), findsOneWidget);
+    expect(find.text('Ready for a game?'), findsOneWidget);
     for (final label in ['Home', 'Play', 'Learn', 'Puzzles', 'Profile']) {
       expect(find.text(label), findsWidgets);
     }
@@ -41,54 +70,75 @@ void main() {
 
     await tester.tap(find.text('Profile').last);
     await tester.pumpAndSettle();
-    expect(find.text('Achievements'), findsOneWidget);
+    expect(find.text('No games yet'), findsOneWidget);
 
     await tester.tap(find.text('Play').last);
     await tester.pumpAndSettle();
     expect(find.text('Meet the bots'), findsOneWidget);
   });
 
-  testWidgets('play a move on the board by tapping', (tester) async {
+  testWidgets('Pass & Play: tap to move', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Start game'));
-    await tester.pumpAndSettle();
+    await openPassAndPlay(tester);
 
-    final board = find.byKey(const ValueKey('local-board'));
-    expect(board, findsOneWidget);
-    final rect = tester.getRect(board);
-    final s = rect.width / 8;
-    Offset center(String name) {
-      final sq = Square.fromName(name);
-      return rect.topLeft +
-          Offset((sq.file + 0.5) * s, (7 - sq.rank + 0.5) * s);
-    }
-
-    await tester.tapAt(center('e2'));
+    await tester.tapAt(squareCenter(tester, 'e2'));
     await tester.pump();
-    await tester.tapAt(center('e4'));
+    await tester.tapAt(squareCenter(tester, 'e4'));
     await tester.pumpAndSettle();
 
-    final container = ProviderScope.containerOf(tester.element(board));
-    expect(container.read(localGameProvider).game.lastMove?.san, 'e4');
     expect(find.text('e4'), findsOneWidget, reason: 'shown in move list');
   });
 
-  testWidgets('drag and drop a knight', (tester) async {
+  testWidgets('Pass & Play: drag and drop a knight', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Start game'));
-    await tester.pumpAndSettle();
+    await openPassAndPlay(tester);
 
-    final board = find.byKey(const ValueKey('local-board'));
-    final rect = tester.getRect(board);
-    final s = rect.width / 8;
-    final from = rect.topLeft + Offset(6.5 * s, 7.5 * s); // g1
-    final to = rect.topLeft + Offset(5.5 * s, 5.5 * s); // f3
-
+    final from = squareCenter(tester, 'g1');
+    final to = squareCenter(tester, 'f3');
     await tester.dragFrom(from, to - from);
     await tester.pumpAndSettle();
 
-    final container = ProviderScope.containerOf(tester.element(board));
-    expect(container.read(localGameProvider).game.lastMove?.san, 'Nf3');
+    expect(find.text('Nf3'), findsOneWidget);
+  });
+
+  testWidgets('vs Computer: choose a bot, move, bot replies, game is saved', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Play').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-computer-setup')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('The Duchess'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('start-computer-game')));
+    await tester.pumpAndSettle();
+    expect(find.text('vs The Duchess'), findsOneWidget);
+
+    engine.scripted.add('e7e5');
+    await tester.tapAt(squareCenter(tester, 'e2'));
+    await tester.pump();
+    await tester.tapAt(squareCenter(tester, 'e4'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('e4'), findsOneWidget);
+    expect(find.text('e5'), findsOneWidget, reason: 'bot replied');
+
+    // Hint draws an explanation card.
+    engine.scripted.add('g1f3');
+    await tester.tap(find.text('Hint'));
+    await tester.pumpAndSettle();
+    expect(find.text('Try Nf3'), findsOneWidget);
+
+    // Leaving keeps the game available to continue from Home.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('continue-game')), findsOneWidget);
   });
 
   testWidgets('board renders a read-only position', (tester) async {

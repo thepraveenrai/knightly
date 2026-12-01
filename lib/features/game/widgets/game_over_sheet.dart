@@ -11,6 +11,8 @@ Future<void> showGameOverSheet(
   required int moveCount,
   required VoidCallback onRematch,
   VoidCallback? onUndo,
+  Side? playerSide,
+  String? opponentName,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -19,6 +21,8 @@ Future<void> showGameOverSheet(
       moveCount: moveCount,
       onRematch: onRematch,
       onUndo: onUndo,
+      playerSide: playerSide,
+      opponentName: opponentName,
     ),
   );
 }
@@ -29,6 +33,8 @@ class _GameOverSheet extends StatelessWidget {
     required this.moveCount,
     required this.onRematch,
     this.onUndo,
+    this.playerSide,
+    this.opponentName,
   });
 
   final GameStatus status;
@@ -36,13 +42,20 @@ class _GameOverSheet extends StatelessWidget {
   final VoidCallback onRematch;
   final VoidCallback? onUndo;
 
+  /// Set for games against the computer.
+  final Side? playerSide;
+  final String? opponentName;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final winner = status.winner;
-    final title = winner == null
-        ? 'Draw'
-        : '${winner == Side.white ? 'White' : 'Black'} wins';
+    final title = switch ((winner, playerSide)) {
+      (null, _) => 'Draw',
+      (final w?, final p?) when w == p => 'You won!',
+      (_, _?) => '${opponentName ?? 'Opponent'} wins',
+      (final w?, null) => '${w == Side.white ? 'White' : 'Black'} wins',
+    };
     final fullMoves = (moveCount / 2).ceil();
 
     return SafeArea(
