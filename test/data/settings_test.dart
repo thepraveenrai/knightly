@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knightly/chessboard/piece_colors.dart';
 import 'package:knightly/chessboard/piece_set.dart';
 import 'package:knightly/core/theme/board_theme.dart';
 import 'package:knightly/data/settings.dart';
@@ -34,6 +35,45 @@ void main() {
     expect(s.pieceSet.id, 'fantasy');
     expect(s.showCoordinates, isFalse);
     expect(s.showLegalMoves, isFalse);
+  });
+
+  test('piece colours persist and apply only to recolourable sets', () {
+    final store = MemorySettingsStore();
+    var c = ProviderContainer(
+      overrides: [settingsStoreProvider.overrideWithValue(store)],
+    );
+    addTearDown(c.dispose);
+    c.read(boardSettingsProvider.notifier).setPieceColors(PieceColors.royal);
+
+    c = ProviderContainer(
+      overrides: [settingsStoreProvider.overrideWithValue(store)],
+    );
+    addTearDown(c.dispose);
+    var s = c.read(boardSettingsProvider);
+    expect(s.pieceColors, PieceColors.royal);
+    expect(s.pieceSet.id, 'knightly');
+    expect(
+      (s.pieceSet as SvgPieceSet).colors,
+      PieceColors.royal,
+      reason: 'Knightly is recoloured',
+    );
+    // Same instance every time: stable identity avoids repaints.
+    expect(
+      identical(s.pieceSet, c.read(boardSettingsProvider).pieceSet),
+      isTrue,
+    );
+
+    c.read(boardSettingsProvider.notifier).setPieceSet(PieceSets.fantasy);
+    s = c.read(boardSettingsProvider);
+    expect(
+      identical(s.pieceSet, PieceSets.fantasy),
+      isTrue,
+      reason: 'lichess artwork keeps its own colours',
+    );
+
+    c.read(boardSettingsProvider.notifier).setPieceSet(PieceSets.classic);
+    final classic = c.read(boardSettingsProvider).pieceSet as GlyphPieceSet;
+    expect(classic.blackFill, PieceColors.royal.blackFill);
   });
 
   test('catalogues have unique ids and safe fallbacks', () {

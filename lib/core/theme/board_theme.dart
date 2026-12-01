@@ -125,7 +125,110 @@ class BoardTheme {
     frame: Color(0xFF4A231E),
   );
 
-  static const all = [ivorySlate, walnut, emerald, midnight, marble, rosewood];
+  /// Sea-glass blues; cool and calm.
+  static const ocean = BoardTheme(
+    id: 'ocean',
+    name: 'Ocean',
+    lightSquare: Color(0xFFE1EBF2),
+    darkSquare: Color(0xFF5F8BAA),
+    lastMove: Color(0x80E7CF86),
+    selected: Color(0x99D9BC6A),
+    moveHint: Color(0x40102236),
+    check: Color(0xCCD0584E),
+    dragTarget: Color(0x66FFFFFF),
+    arrow: Color(0xCC4C9B75),
+    frame: Color(0xFF1D3B5A),
+  );
+
+  /// Neutral greys with strong contrast; crisp and modern.
+  static const graphite = BoardTheme(
+    id: 'graphite',
+    name: 'Graphite',
+    lightSquare: Color(0xFFDCDCDA),
+    darkSquare: Color(0xFF6C7076),
+    lastMove: Color(0x80C8A96B),
+    selected: Color(0xA6C8A96B),
+    moveHint: Color(0x47141518),
+    check: Color(0xCCD0584E),
+    dragTarget: Color(0x66FFFFFF),
+    arrow: Color(0xCC4C9B75),
+    frame: Color(0xFF2A2C30),
+  );
+
+  /// Warm desert tones, softer than walnut.
+  static const sand = BoardTheme(
+    id: 'sand',
+    name: 'Sand',
+    lightSquare: Color(0xFFF4E8CC),
+    darkSquare: Color(0xFFCBA96F),
+    lastMove: Color(0x8099C46A),
+    selected: Color(0x99B8C46A),
+    moveHint: Color(0x40382810),
+    check: Color(0xCCD0584E),
+    dragTarget: Color(0x66FFFFFF),
+    arrow: Color(0xCC4C9B75),
+    frame: Color(0xFF5A4220),
+  );
+
+  /// Soft lilac; gentle on the eyes at night.
+  static const lavender = BoardTheme(
+    id: 'lavender',
+    name: 'Lavender',
+    lightSquare: Color(0xFFEDE7F3),
+    darkSquare: Color(0xFF9787B2),
+    lastMove: Color(0x80E7CF86),
+    selected: Color(0x99D9BC6A),
+    moveHint: Color(0x40231A36),
+    check: Color(0xCCD0584E),
+    dragTarget: Color(0x66FFFFFF),
+    arrow: Color(0xCC4C9B75),
+    frame: Color(0xFF3B2F52),
+  );
+
+  /// Deep woodland green with parchment squares.
+  static const forest = BoardTheme(
+    id: 'forest',
+    name: 'Forest',
+    lightSquare: Color(0xFFE8E3CA),
+    darkSquare: Color(0xFF52704C),
+    lastMove: Color(0x99E6D46A),
+    selected: Color(0x99D9C25A),
+    moveHint: Color(0x4010200E),
+    check: Color(0xCCD0584E),
+    dragTarget: Color(0x66FFFFFF),
+    arrow: Color(0xCCC8A96B),
+    frame: Color(0xFF26381F),
+  );
+
+  /// Peach and coral; bright and cheerful.
+  static const coral = BoardTheme(
+    id: 'coral',
+    name: 'Coral',
+    lightSquare: Color(0xFFF8E7DD),
+    darkSquare: Color(0xFFD98F79),
+    lastMove: Color(0x80E7CF86),
+    selected: Color(0x99D9BC6A),
+    moveHint: Color(0x40401A10),
+    check: Color(0xCCB83B32),
+    dragTarget: Color(0x66FFFFFF),
+    arrow: Color(0xCC4C9B75),
+    frame: Color(0xFF6A2E22),
+  );
+
+  static const all = [
+    ivorySlate,
+    walnut,
+    emerald,
+    midnight,
+    marble,
+    rosewood,
+    ocean,
+    graphite,
+    sand,
+    lavender,
+    forest,
+    coral,
+  ];
 
   static BoardTheme byId(String? id) =>
       all.firstWhere((t) => t.id == id, orElse: () => ivorySlate);

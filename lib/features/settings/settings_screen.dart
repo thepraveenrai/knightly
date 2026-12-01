@@ -64,7 +64,8 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: Space.xs),
           Center(
             child: Text(
-              '${s.boardTheme.name} · ${s.pieceSet.name} pieces',
+              '${s.boardTheme.name} · ${s.pieceSet.name} pieces'
+              '${s.baseSet.supportsColors && s.pieceColors != PieceColors.original ? ' · ${s.pieceColors.name}' : ''}',
               style: text.bodySmall,
             ),
           ),
@@ -92,9 +93,50 @@ class SettingsScreen extends ConsumerWidget {
                   label: pieces.name,
                   selected: pieces.id == s.pieceSet.id,
                   onTap: () => c.setPieceSet(pieces),
-                  child: _PieceSwatch(pieces: pieces, board: s.boardTheme),
+                  child: _PieceSwatch(
+                    pieces: BoardSettings.effective(pieces, s.pieceColors),
+                    board: s.boardTheme,
+                  ),
                 ),
             ],
+          ),
+          const SizedBox(height: Space.xl),
+          const SectionHeader(title: 'Piece colour'),
+          if (!s.baseSet.supportsColors)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.sm),
+              child: Text(
+                'Colours apply to the Knightly and Classic sets. '
+                '${s.baseSet.name} keeps its original artwork colours.',
+                style: text.bodySmall,
+              ),
+            ),
+          Opacity(
+            opacity: s.baseSet.supportsColors ? 1 : 0.45,
+            child: _OptionRow(
+              children: [
+                for (final colors in PieceColors.all)
+                  _OptionCard(
+                    key: ValueKey('colors-${colors.id}'),
+                    label: colors.name,
+                    selected:
+                        s.baseSet.supportsColors &&
+                        colors.id == s.pieceColors.id,
+                    onTap: s.baseSet.supportsColors
+                        ? () => c.setPieceColors(colors)
+                        : () {},
+                    child: _PieceSwatch(
+                      pieces: BoardSettings.effective(
+                        s.baseSet.supportsColors
+                            ? s.baseSet
+                            : PieceSets.knightly,
+                        colors,
+                      ),
+                      board: s.boardTheme,
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: Space.xl),
           const SectionHeader(title: 'Display'),

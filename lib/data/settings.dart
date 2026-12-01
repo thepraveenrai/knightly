@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../chessboard/piece_colors.dart';
 import '../chessboard/piece_set.dart';
 import '../core/theme/board_theme.dart';
 
@@ -54,32 +55,53 @@ final settingsStoreProvider = Provider<SettingsStore>(
 final class BoardSettings {
   const BoardSettings({
     this.boardTheme = BoardTheme.ivorySlate,
-    this.pieceSet = PieceSets.knightly,
+    this.baseSet = PieceSets.knightly,
+    this.pieceColors = PieceColors.original,
     this.showCoordinates = true,
     this.showLegalMoves = true,
   });
 
   final BoardTheme boardTheme;
-  final PieceSet pieceSet;
+
+  /// The chosen piece design, in its own colours.
+  final PieceSet baseSet;
+
+  /// The chosen colour scheme (applies to recolourable sets).
+  final PieceColors pieceColors;
   final bool showCoordinates;
   final bool showLegalMoves;
 
+  /// The set to draw with: [baseSet] in [pieceColors] when supported.
+  PieceSet get pieceSet => effective(baseSet, pieceColors);
+
+  static final _memo = <(String, String), PieceSet>{};
+
+  /// Cached so every board shares one instance (stable identity means no
+  /// needless repaints or SVG reloads).
+  static PieceSet effective(PieceSet set, PieceColors colors) =>
+      !set.supportsColors || colors == PieceColors.original
+      ? set
+      : _memo.putIfAbsent((set.id, colors.id), () => set.withColors(colors));
+
   BoardSettings copyWith({
     BoardTheme? boardTheme,
-    PieceSet? pieceSet,
+    PieceSet? baseSet,
+    PieceColors? pieceColors,
     bool? showCoordinates,
     bool? showLegalMoves,
   }) => BoardSettings(
     boardTheme: boardTheme ?? this.boardTheme,
-    pieceSet: pieceSet ?? this.pieceSet,
+    baseSet: baseSet ?? this.baseSet,
+    pieceColors: pieceColors ?? this.pieceColors,
     showCoordinates: showCoordinates ?? this.showCoordinates,
     showLegalMoves: showLegalMoves ?? this.showLegalMoves,
   );
 }
 
 class BoardSettingsController extends Notifier<BoardSettings> {
-  static const _kBoard = 'board.theme';
-  static const _kPieces = 'board.pieces';
+  static const kBoard = 'board.theme';
+  static const kPieces = 'board.pieces';
+  static const kColors = 'board.pieceColors';
   static const _kCoords = 'board.coordinates';
   static const _kLegal = 'board.legalMoves';
 
@@ -89,8 +111,9 @@ class BoardSettingsController extends Notifier<BoardSettings> {
   BoardSettings build() {
     final s = ref.watch(settingsStoreProvider);
     return BoardSettings(
-      boardTheme: BoardTheme.byId(s.getString(_kBoard)),
-      pieceSet: PieceSets.byId(s.getString(_kPieces)),
+      boardTheme: BoardTheme.byId(s.getString(kBoard)),
+      baseSet: PieceSets.byId(s.getString(kPieces)),
+      pieceColors: PieceColors.byId(s.getString(kColors)),
       showCoordinates: s.getBool(_kCoords) ?? true,
       showLegalMoves: s.getBool(_kLegal) ?? true,
     );
@@ -98,13 +121,19 @@ class BoardSettingsController extends Notifier<BoardSettings> {
 
   void setBoardTheme(BoardTheme theme) {
     state = state.copyWith(boardTheme: theme);
-    unawaited(_store.setString(_kBoard, theme.id));
+    unawaited(_store.setString(kBoard, theme.id));
   }
 
   void setPieceSet(PieceSet pieces) {
-    state = state.copyWith(pieceSet: pieces);
-    unawaited(PieceSets.precache(pieces));
-    unawaited(_store.setString(_kPieces, pieces.id));
+    state = state.copyWith(baseSet: pieces);
+    unawaited(PieceSets.precache(state.pieceSet));
+    unawaited(_store.setString(kPieces, pieces.id));
+  }
+
+  void setPieceColors(PieceColors colors) {
+    state = state.copyWith(pieceColors: colors);
+    unawaited(PieceSets.precache(state.pieceSet));
+    unawaited(_store.setString(kColors, colors.id));
   }
 
   void setShowCoordinates(bool value) {

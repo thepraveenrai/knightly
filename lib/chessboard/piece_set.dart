@@ -2,6 +2,8 @@ import 'package:dartchess/dartchess.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'piece_colors.dart';
+
 /// System fonts known to contain the Unicode chess glyphs (U+2654–265F).
 const chessGlyphFonts = [
   'Noto Sans Symbols 2',
@@ -17,6 +19,12 @@ abstract interface class PieceSet {
   String get id;
   String get name;
   Widget build(Piece piece, double squareSize);
+
+  /// Whether [withColors] can recolour this set.
+  bool get supportsColors;
+
+  /// This set in [colors] ([PieceColors.original] keeps its own colours).
+  PieceSet withColors(PieceColors colors);
 }
 
 /// Renders pieces from Unicode chess glyphs (pawns as vectors), layered so
@@ -49,6 +57,23 @@ class GlyphPieceSet implements PieceSet {
 
   /// Soft drop shadow under pieces.
   final bool shadow;
+
+  @override
+  bool get supportsColors => true;
+
+  @override
+  PieceSet withColors(PieceColors colors) => colors == PieceColors.original
+      ? this
+      : GlyphPieceSet(
+          id: id,
+          name: name,
+          whiteFill: colors.whiteFill,
+          whiteLine: colors.whiteLine,
+          blackFill: colors.blackFill,
+          blackLine: colors.blackAccent,
+          blackEdge: 0.016,
+          shadow: shadow,
+        );
 
   // U+FE0E forces text (not emoji) presentation where vendors honour it.
   static const _vs = '︎';
@@ -149,6 +174,8 @@ class SvgPieceSet implements PieceSet {
     required this.name,
     required this.folder,
     this.scale = 0.92,
+    this.recolorable = false,
+    this.colors = PieceColors.original,
   });
 
   @override
@@ -159,6 +186,33 @@ class SvgPieceSet implements PieceSet {
 
   /// Fraction of the square the artwork fills.
   final double scale;
+
+  /// The artwork uses the Knightly palette and can be recoloured.
+  final bool recolorable;
+  final PieceColors colors;
+
+  @override
+  bool get supportsColors => recolorable;
+
+  @override
+  PieceSet withColors(PieceColors colors) => !recolorable
+      ? this
+      : SvgPieceSet(
+          id: id,
+          name: name,
+          folder: folder,
+          scale: scale,
+          recolorable: true,
+          colors: colors,
+        );
+
+  ColorMapper? _mapper(Side side) =>
+      recolorable && colors != PieceColors.original
+      ? _KnightlyColorMapper(colors, side)
+      : null;
+
+  SvgAssetLoader _loader(Piece piece) =>
+      SvgAssetLoader(assetFor(piece), colorMapper: _mapper(piece.color));
 
   static String _code(Piece p) =>
       '${p.color == Side.white ? 'w' : 'b'}${p.role.uppercaseLetter}';
@@ -176,8 +230,8 @@ class SvgPieceSet implements PieceSet {
     return SizedBox.square(
       dimension: squareSize,
       child: Center(
-        child: SvgPicture.asset(
-          assetFor(piece),
+        child: SvgPicture(
+          _loader(piece),
           width: size,
           height: size,
           // Keep the previous frame while loading to avoid flicker.
@@ -189,12 +243,58 @@ class SvgPieceSet implements PieceSet {
 
   /// Loads and caches all 12 pieces so boards render without a blank frame.
   Future<void> precache() => Future.wait([
-    for (final a in assets)
-      svg.cache.putIfAbsent(
-        SvgAssetLoader(a).cacheKey(null),
-        () => SvgAssetLoader(a).loadBytes(null),
-      ),
+    for (final side in Side.values)
+      for (final role in Role.values)
+        () {
+          final loader = _loader(Piece(color: side, role: role));
+          return svg.cache.putIfAbsent(
+            loader.cacheKey(null),
+            () => loader.loadBytes(null),
+          );
+        }(),
   ]);
+}
+
+/// Swaps the Knightly artwork's palette for [colors] while the SVG is parsed.
+/// Immutable with value equality, as flutter_svg caches by mapper.
+@immutable
+class _KnightlyColorMapper extends ColorMapper {
+  const _KnightlyColorMapper(this.colors, this.side);
+
+  final PieceColors colors;
+  final Side side;
+
+  static const _ivory = 0xFFF6F0E3;
+  static const _charcoal = 0xFF2F363E;
+  static const _deepGold = 0xFFA8864A;
+  static const _gold = 0xFFC8A96B;
+
+  @override
+  Color substitute(String? id, String element, String attribute, Color color) {
+    final argb = color.toARGB32();
+    if (side == Side.white) {
+      return switch (argb) {
+        _ivory => colors.whiteFill,
+        _charcoal => colors.whiteLine,
+        _deepGold => colors.whiteAccent,
+        _ => color,
+      };
+    }
+    return switch (argb) {
+      _charcoal => colors.blackFill,
+      _gold => colors.blackAccent,
+      _ => color,
+    };
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _KnightlyColorMapper &&
+      other.colors == colors &&
+      other.side == side;
+
+  @override
+  int get hashCode => Object.hash(colors, side);
 }
 
 /// The piece styles offered in Settings.
@@ -208,6 +308,7 @@ abstract final class PieceSets {
     name: 'Knightly',
     folder: 'knightly',
     scale: 0.94,
+    recolorable: true,
   );
 
   static const chessnut = SvgPieceSet(
