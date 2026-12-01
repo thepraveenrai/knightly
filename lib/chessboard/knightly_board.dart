@@ -130,6 +130,7 @@ class _KnightlyBoardState extends State<KnightlyBoard>
   @override
   void dispose() {
     _curve.dispose();
+    _dragPosition.dispose();
     _anim.dispose();
     super.dispose();
   }
@@ -183,36 +184,35 @@ class _KnightlyBoardState extends State<KnightlyBoard>
     final pieces = <Widget>[];
     for (final (square, piece) in board.pieces) {
       final isDragged = drag != null && drag.from == square;
-      final pieceWidget = Opacity(
-        opacity: isDragged ? 0.3 : 1,
+      // Each piece is rasterised once into its own layer; moving or dragging
+      // another piece never repaints it.
+      Widget pieceWidget = RepaintBoundary(
         child: widget.pieceSet.build(piece, s),
       );
+      if (isDragged) pieceWidget = Opacity(opacity: 0.3, child: pieceWidget);
+
+      final p = geo.topLeft(square);
       final origin = _moving[square];
       if (origin != null) {
-        final start = geo.topLeft(origin);
-        final end = geo.topLeft(square);
-        pieces.add(
-          AnimatedBuilder(
-            key: ValueKey(('anim', square)),
-            animation: _curve,
-            builder: (context, child) {
-              final p = Offset.lerp(start, end, _curve.value)!;
-              return Positioned(left: p.dx, top: p.dy, child: child!);
-            },
-            child: pieceWidget,
+        // Paint-only slide from the origin: no relayout per frame.
+        final delta = geo.topLeft(origin) - p;
+        pieceWidget = AnimatedBuilder(
+          animation: _curve,
+          builder: (context, child) => Transform.translate(
+            offset: delta * (1 - _curve.value),
+            child: child,
           ),
-        );
-      } else {
-        final p = geo.topLeft(square);
-        pieces.add(
-          Positioned(
-            key: ValueKey(('piece', square)),
-            left: p.dx,
-            top: p.dy,
-            child: pieceWidget,
-          ),
+          child: pieceWidget,
         );
       }
+      pieces.add(
+        Positioned(
+          key: ValueKey(('piece', square)),
+          left: p.dx,
+          top: p.dy,
+          child: pieceWidget,
+        ),
+      );
     }
 
     return Stack(
@@ -251,14 +251,26 @@ class _KnightlyBoardState extends State<KnightlyBoard>
             ),
           ),
         if (drag != null)
-          Positioned(
-            // Lift the piece above the finger so it stays visible.
-            left: drag.position.dx - s * 0.65,
-            top: drag.position.dy - s * 1.15,
+          Positioned.fill(
             child: IgnorePointer(
-              child: SizedBox.square(
-                dimension: s * 1.3,
-                child: widget.pieceSet.build(drag.piece, s * 1.3),
+              // Only this layer follows the finger; the board itself is not
+              // rebuilt on every pointer move.
+              child: ValueListenableBuilder<Offset>(
+                valueListenable: _dragPosition,
+                builder: (context, pos, child) => Transform.translate(
+                  // Lift the piece above the finger so it stays visible.
+                  offset: Offset(pos.dx - s * 0.65, pos.dy - s * 1.15),
+                  child: child,
+                ),
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: RepaintBoundary(
+                    child: SizedBox.square(
+                      dimension: s * 1.3,
+                      child: widget.pieceSet.build(drag.piece, s * 1.3),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -266,12 +278,15 @@ class _KnightlyBoardState extends State<KnightlyBoard>
     );
   }
 
+  final _dragPosition = ValueNotifier(Offset.zero);
+
   void _startDrag(BoardGeometry geo, Offset local) {
     final from = _pointerDownSquare ?? geo.squareAt(local);
     if (from == null) return;
     final piece = widget.position.board.pieceAt(from);
     if (!_canDrag(piece)) return;
     widget.onDragStart?.call(from);
+    _dragPosition.value = local;
     setState(() {
       _moving = const {};
       _drag = _DragState(from, piece!, local)..over = geo.squareAt(local);
@@ -281,10 +296,11 @@ class _KnightlyBoardState extends State<KnightlyBoard>
   void _updateDrag(BoardGeometry geo, Offset local) {
     final drag = _drag;
     if (drag == null) return;
-    setState(() {
-      drag.position = local;
-      drag.over = geo.squareAt(local);
-    });
+    drag.position = local;
+    _dragPosition.value = local;
+    // Rebuild the board only when the hovered square changes.
+    final over = geo.squareAt(local);
+    if (over != drag.over) setState(() => drag.over = over);
   }
 
   void _endDrag() {

@@ -306,13 +306,21 @@ final class ChessGame {
   }
 
   bool _isThreefoldRepetition() {
-    if (moves.length < 8) return false;
+    // A repetition needs at least 8 reversible plies (no captures or pawn
+    // moves), and positions before the last irreversible move can never
+    // recur, so only that window is scanned.
+    final window = position.halfmoves;
+    if (window < 8) return false;
     final current = _repetitionKey(position);
-    var count = _repetitionKey(initial) == current ? 1 : 0;
-    for (final m in moves) {
-      if (_repetitionKey(m.after) == current) count++;
+    var count = 1;
+    // Same side to move only: step back two plies at a time.
+    for (var back = 2; back <= window; back += 2) {
+      final i = moves.length - 1 - back;
+      final pos = i >= 0 ? moves[i].after : (i == -1 ? initial : null);
+      if (pos == null) break;
+      if (_repetitionKey(pos) == current && ++count >= 3) return true;
     }
-    return count >= 3;
+    return false;
   }
 
   /// Positions are "the same" for repetition when piece placement, side to

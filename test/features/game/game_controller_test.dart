@@ -313,6 +313,30 @@ void main() {
       expect(container.read(playerStatsProvider).games, 1);
     });
 
+    test(
+      'mid-game saves are quiet; start, finish and leaving notify',
+      () async {
+        var events = 0;
+        final sub = repo.changes.listen((_) => events++);
+        addTearDown(sub.cancel);
+        final (c, _) = open(const GameSetup.local());
+        for (final (f, t) in [('e2', 'e4'), ('e7', 'e5'), ('g1', 'f3')]) {
+          c.dropPiece(sq(f), sq(t));
+          await settle();
+        }
+        expect(events, 1, reason: 'only the first save announces the game');
+        expect(
+          (await repo.latestOngoing())!.uciMoves,
+          hasLength(3),
+          reason: 'every move is still saved',
+        );
+
+        container.dispose(); // leaving the game screen
+        await settle();
+        expect(events, 2);
+      },
+    );
+
     test('restarting an unfinished game discards it', () async {
       final (c, _) = open(const GameSetup.local());
       c.dropPiece(sq('e2'), sq('e4'));

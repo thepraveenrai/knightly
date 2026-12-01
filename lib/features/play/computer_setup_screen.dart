@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,19 +11,30 @@ import '../../chess/chess.dart';
 import '../../core/theme/knightly_colors.dart';
 import '../../core/theme/knightly_spacing.dart';
 import '../../core/widgets/common.dart';
+import '../../data/providers.dart';
 import 'bot_avatar.dart';
 
 enum _ColorChoice { white, random, black }
 
 /// Choose a bot and a colour, then start a game against the computer.
-class ComputerSetupScreen extends StatefulWidget {
+class ComputerSetupScreen extends ConsumerStatefulWidget {
   const ComputerSetupScreen({super.key});
 
   @override
-  State<ComputerSetupScreen> createState() => _ComputerSetupScreenState();
+  ConsumerState<ComputerSetupScreen> createState() =>
+      _ComputerSetupScreenState();
 }
 
-class _ComputerSetupScreenState extends State<ComputerSetupScreen> {
+class _ComputerSetupScreenState extends ConsumerState<ComputerSetupScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Start Stockfish while the player chooses, so the first reply is quick.
+    unawaited(
+      ref.read(chessEngineProvider).newGame().catchError((Object _) {}),
+    );
+  }
+
   BotProfile _bot = Bots.all.first;
   _ColorChoice _color = _ColorChoice.white;
 

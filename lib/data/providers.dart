@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sembast/sembast_io.dart';
 
-import '../chess/engine/chess_engine.dart';
+import '../chess/chess.dart';
 import '../learn/lesson_catalog.dart';
 import 'game_repository.dart';
 import 'lesson_progress.dart';
@@ -72,3 +72,9 @@ final playerStatsProvider = Provider<PlayerStats>((ref) {
   final games = ref.watch(savedGamesProvider).value ?? const [];
   return PlayerStats.from(games);
 });
+
+/// The ongoing game rebuilt once and shared by every "Continue" card,
+/// instead of each screen replaying the moves on every rebuild.
+final ongoingGamePreviewProvider = Provider<ChessGame?>(
+  (ref) => ref.watch(ongoingGameProvider)?.toGame(),
+);

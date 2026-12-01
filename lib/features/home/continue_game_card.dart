@@ -24,7 +24,7 @@ class ContinueGameCard extends ConsumerWidget {
     if (saved == null) return const SizedBox.shrink();
 
     final text = Theme.of(context).textTheme;
-    final game = saved.toGame();
+    final game = ref.watch(ongoingGamePreviewProvider) ?? saved.toGame();
     final opponent = saved.mode == GameMode.computer
         ? 'vs ${saved.bot!.name}'
         : 'Pass & Play';

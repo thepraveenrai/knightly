@@ -121,7 +121,7 @@ abstract final class Bots {
       level: 'Advanced',
       rating: 1600,
       tagline: 'Loves the initiative. Will sacrifice for an attack.',
-      style: EloStyle(elo: 1600, thinkTime: Duration(milliseconds: 600)),
+      style: EloStyle(elo: 1600, thinkTime: Duration(milliseconds: 350)),
     ),
     BotProfile(
       id: 'duchess',
@@ -129,7 +129,7 @@ abstract final class Bots {
       level: 'Expert',
       rating: 2000,
       tagline: 'Patient, positional, and very hard to trick.',
-      style: EloStyle(elo: 2000, thinkTime: Duration(milliseconds: 900)),
+      style: EloStyle(elo: 2000, thinkTime: Duration(milliseconds: 500)),
     ),
     BotProfile(
       id: 'knightfall',
@@ -137,7 +137,7 @@ abstract final class Bots {
       level: 'Master',
       rating: 2500,
       tagline: 'Master strength. Every mistake will be found.',
-      style: EloStyle(elo: 2500, thinkTime: Duration(milliseconds: 1200)),
+      style: EloStyle(elo: 2500, thinkTime: Duration(milliseconds: 750)),
     ),
   ];
 

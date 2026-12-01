@@ -6,7 +6,12 @@ import 'saved_game.dart';
 
 /// Stores games on the device.
 abstract interface class GameRepository {
-  Future<void> save(SavedGame game);
+  /// Saves [game]. Pass `notify: false` for frequent in-progress saves
+  /// (every move) so listeners are not rebuilt each time.
+  Future<void> save(SavedGame game, {bool notify = true});
+
+  /// Tells listeners that games changed (e.g. after quiet saves).
+  void notifyChanged();
   Future<SavedGame?> byId(String id);
 
   /// Most recently updated first.
@@ -33,9 +38,12 @@ class SembastGameRepository implements GameRepository {
   Stream<void> get changes => _changes.stream;
 
   @override
-  Future<void> save(SavedGame game) async {
+  void notifyChanged() => _changes.add(null);
+
+  @override
+  Future<void> save(SavedGame game, {bool notify = true}) async {
     await _store.record(game.id).put(await _db, game.toJson());
-    _changes.add(null);
+    if (notify) _changes.add(null);
   }
 
   @override

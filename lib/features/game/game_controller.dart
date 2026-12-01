@@ -132,7 +132,7 @@ final class GameViewState {
 /// Minimum time a bot appears to "think", so instant replies don't feel
 /// robotic. Overridden to zero in tests.
 final botPacingProvider = Provider<Duration>(
-  (ref) => const Duration(milliseconds: 550),
+  (ref) => const Duration(milliseconds: 250),
 );
 
 /// Drives a game: Pass & Play, or human vs. bot.
@@ -170,9 +170,12 @@ class GameController extends Notifier<GameViewState> {
   @override
   GameViewState build() {
     final engine = _engine = ref.read(chessEngineProvider);
+    final repo = ref.read(gameRepositoryProvider);
     ref.onDispose(() {
       _generation++;
       if (_searches > 0) engine.stop();
+      // Quiet per-move saves are done; refresh Continue / history once.
+      if (_announced) repo.notifyChanged();
     });
 
     final resume = setup.resume;
@@ -314,7 +317,7 @@ class GameController extends Notifier<GameViewState> {
 
       final pacing = ref.read(botPacingProvider);
       if (pacing > Duration.zero) {
-        final jitter = Duration(milliseconds: _random.nextInt(450));
+        final jitter = Duration(milliseconds: _random.nextInt(250));
         final wait = pacing + jitter - DateTime.now().difference(started);
         if (wait > Duration.zero) await Future<void>.delayed(wait);
       }
@@ -360,7 +363,7 @@ class GameController extends Notifier<GameViewState> {
         EngineRequest(
           startFen: position.startFen,
           uciMoves: position.uciMoves,
-          limit: const MoveTimeLimit(Duration(milliseconds: 900)),
+          limit: const MoveTimeLimit(Duration(milliseconds: 600)),
         ),
       );
       if (!ref.mounted || generation != _generation) return;
@@ -453,6 +456,7 @@ class GameController extends Notifier<GameViewState> {
       );
     }
     _id = _newId();
+    _announced = false;
     _createdAt = DateTime.now();
     state = GameViewState(
       game: ChessGame.standard(),
@@ -491,11 +495,24 @@ class GameController extends Notifier<GameViewState> {
   // Persistence
   // ---------------------------------------------------------------------------
 
+  /// Whether listeners (Home, Profile…) already know this game exists.
+  bool _announced = false;
+
   void _persist() {
     final repo = ref.read(gameRepositoryProvider);
-    final Future<void> op = game.moves.isEmpty && game.resignedBy == null
-        ? repo.delete(_id)
-        : repo.save(
+    if (game.moves.isEmpty && game.resignedBy == null) {
+      _announced = false;
+      unawaited(repo.delete(_id).catchError((_) {}));
+      return;
+    }
+    // Save every move, but only wake other screens when something they show
+    // changes: a new game appears or the result is decided. Leaving the game
+    // screen also notifies (see build()).
+    final notify = !_announced || game.status.isOver;
+    _announced = true;
+    unawaited(
+      repo
+          .save(
             SavedGame.fromGame(
               id: _id,
               mode: setup.mode,
@@ -504,8 +521,10 @@ class GameController extends Notifier<GameViewState> {
               botId: setup.botId,
               playerSide: setup.playerSide,
             ),
-          );
-    unawaited(op.catchError((_) {}));
+            notify: notify,
+          )
+          .catchError((_) {}),
+    );
   }
 }
 
