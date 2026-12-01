@@ -33,6 +33,7 @@ flutter:
     - assets/brand/
     - assets/google_fonts/
     - assets/licenses/
+    - assets/pieces/knightly/
     - assets/pieces/chessnut/
     - assets/pieces/fantasy/
     - assets/pieces/spatial/

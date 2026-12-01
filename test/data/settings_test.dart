@@ -14,7 +14,7 @@ void main() {
 
     var s = c.read(boardSettingsProvider);
     expect(s.boardTheme.id, BoardTheme.ivorySlate.id);
-    expect(s.pieceSet.id, PieceSets.classic.id);
+    expect(s.pieceSet.id, PieceSets.knightly.id);
     expect(s.showCoordinates, isTrue);
     expect(s.showLegalMoves, isTrue);
 
@@ -48,6 +48,6 @@ void main() {
     expect(BoardTheme.all.length, greaterThanOrEqualTo(4));
     expect(PieceSets.all.length, greaterThanOrEqualTo(4));
     expect(BoardTheme.byId('gone'), BoardTheme.ivorySlate);
-    expect(PieceSets.byId(null), PieceSets.classic);
+    expect(PieceSets.byId(null), PieceSets.knightly);
   });
 }

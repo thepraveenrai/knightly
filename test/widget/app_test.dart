@@ -150,22 +150,22 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('open-settings')));
     await tester.pumpAndSettle();
-    expect(find.text('Ivory & Slate · Classic pieces'), findsOneWidget);
+    expect(find.text('Ivory & Slate · Knightly pieces'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('board-emerald')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const ValueKey('pieces-fantasy')));
-    await tester.tap(find.byKey(const ValueKey('pieces-fantasy')));
+    await tester.ensureVisible(find.byKey(const ValueKey('pieces-chessnut')));
+    await tester.tap(find.byKey(const ValueKey('pieces-chessnut')));
     await tester.pumpAndSettle();
     final s = ProviderScope.containerOf(
-      tester.element(find.byKey(const ValueKey('pieces-fantasy'))),
+      tester.element(find.byKey(const ValueKey('pieces-chessnut'))),
     ).read(boardSettingsProvider);
     expect(s.boardTheme.id, 'emerald');
-    expect(s.pieceSet.id, 'fantasy');
+    expect(s.pieceSet.id, 'chessnut');
 
     // The preview board at the top reflects the choice.
     await tester.scrollUntilVisible(
-      find.text('Emerald · Fantasy pieces'),
+      find.text('Emerald · Chessnut pieces'),
       -200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -176,7 +176,7 @@ void main() {
       ),
     );
     expect(board.theme.id, 'emerald');
-    expect(board.pieceSet.id, 'fantasy');
+    expect(board.pieceSet.id, 'chessnut');
   });
 
   testWidgets('large system text: every tab lays out without overflow', (

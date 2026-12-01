@@ -202,6 +202,14 @@ abstract final class PieceSets {
   /// Knightly's own set: ivory and deep navy.
   static const classic = GlyphPieceSet();
 
+  /// Knightly's signature set, drawn from the logo (original artwork).
+  static const knightly = SvgPieceSet(
+    id: 'knightly',
+    name: 'Knightly',
+    folder: 'knightly',
+    scale: 0.94,
+  );
+
   static const chessnut = SvgPieceSet(
     id: 'chessnut',
     name: 'Chessnut',
@@ -230,6 +238,7 @@ abstract final class PieceSets {
   static const firi = SvgPieceSet(id: 'firi', name: 'Firi', folder: 'firi');
 
   static const all = <PieceSet>[
+    knightly,
     classic,
     chessnut,
     fantasy,
@@ -240,7 +249,7 @@ abstract final class PieceSets {
   ];
 
   static PieceSet byId(String? id) =>
-      all.firstWhere((p) => p.id == id, orElse: () => classic);
+      all.firstWhere((p) => p.id == id, orElse: () => knightly);
 
   /// Warms the SVG cache for [set] (no-op for glyph sets).
   static Future<void> precache(PieceSet set) async {

@@ -54,7 +54,7 @@ final settingsStoreProvider = Provider<SettingsStore>(
 final class BoardSettings {
   const BoardSettings({
     this.boardTheme = BoardTheme.ivorySlate,
-    this.pieceSet = PieceSets.classic,
+    this.pieceSet = PieceSets.knightly,
     this.showCoordinates = true,
     this.showLegalMoves = true,
   });
