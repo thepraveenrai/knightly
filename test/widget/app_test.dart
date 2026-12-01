@@ -309,6 +309,19 @@ void main() {
     expect(find.textContaining('Starting position'), findsOneWidget);
   });
 
+  testWidgets('Meet the bots opens the picker with that bot selected', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Play').last);
+    await tester.pumpAndSettle();
+    final card = find.byKey(const ValueKey('meet-rookie'));
+    await tester.ensureVisible(card);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.text('Play Rook-ie'), findsOneWidget);
+  });
+
   testWidgets('board renders a read-only position', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

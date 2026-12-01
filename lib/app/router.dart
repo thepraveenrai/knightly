@@ -24,6 +24,9 @@ abstract final class Routes {
   static const home = '/home';
   static const play = '/play';
   static const computerSetup = '/play/computer';
+
+  /// Opponent picker with [botId] preselected.
+  static String computerSetupFor(String botId) => '$computerSetup?bot=$botId';
   static const learn = '/learn';
   static const puzzles = '/puzzles';
   static const profile = '/profile';
@@ -72,7 +75,9 @@ GoRouter createRouter() => GoRouter(
                 GoRoute(
                   path: 'computer',
                   parentNavigatorKey: _rootKey,
-                  builder: (context, state) => const ComputerSetupScreen(),
+                  builder: (context, state) => ComputerSetupScreen(
+                    initialBotId: state.uri.queryParameters['bot'],
+                  ),
                 ),
               ],
             ),

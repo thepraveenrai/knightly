@@ -60,7 +60,8 @@ class PlayScreen extends StatelessWidget {
                 width: 116,
                 child: KnightlyCard(
                   padding: const EdgeInsets.all(Space.sm),
-                  onTap: () => context.push(Routes.computerSetup),
+                  key: ValueKey('meet-${bot.id}'),
+                  onTap: () => context.push(Routes.computerSetupFor(bot.id)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

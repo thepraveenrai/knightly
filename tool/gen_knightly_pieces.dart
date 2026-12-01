@@ -97,17 +97,21 @@ String queen(Palette p) => [
   base(p),
 ].join('\n  ');
 
+/// A regal flared crown with an arched top, its inner gold arcs echoing the
+/// logo's concentric lines, a jewelled band and a slender cross.
 String king(Palette p) => [
-  body('M32 79 C36 68 38 60 36 53 L64 53 C62 60 64 68 68 79 Z', p),
-  body('M34 53 C26 38 36 26 50 32 C64 26 74 38 66 53 Z', p),
-  '<rect x="46.5" y="6" width="7" height="22" rx="1.5" fill="${p.fill}" stroke="${p.outline}" stroke-width="2.6"/>',
-  '<rect x="40" y="11" width="20" height="7" rx="1.5" fill="${p.fill}" stroke="${p.outline}" stroke-width="2.6"/>',
-  stripe('M38 47 C35 40 39 34 46 36', p, w: 2.4),
-  stripe('M62 47 C65 40 61 34 54 36', p, w: 2.4),
-  stripe('M36 48 L64 48', p, w: 2.4),
-  stripe('M43 59 C42 65 41 70 39 75', p),
-  stripe('M50 59 L50 75', p),
-  stripe('M57 59 C58 65 59 70 61 75', p),
+  body('M33 79 C37 69 39 62 38 56 L62 56 C61 62 63 69 67 79 Z', p),
+  '<rect x="34" y="50" width="32" height="6" rx="2" fill="${p.fill}" stroke="${p.outline}" stroke-width="2.6"/>',
+  body('M36 50 L31 29 C43 22 57 22 69 29 L64 50 Z', p),
+  '<rect x="47.5" y="4" width="5" height="21" rx="1.2" fill="${p.fill}" stroke="${p.outline}" stroke-width="2.4"/>',
+  '<rect x="42" y="9.5" width="16" height="5" rx="1.2" fill="${p.fill}" stroke="${p.outline}" stroke-width="2.4"/>',
+  stripe('M36 33 C45 28 55 28 64 33', p, w: 2.6),
+  stripe('M37.5 39.5 C46 35 54 35 62.5 39.5', p, w: 2.6),
+  stripe('M39 45.5 L61 45.5', p, w: 2.2),
+  '<circle cx="50" cy="53" r="1.8" fill="${p.stripe}"/>',
+  stripe('M44 61 C43 66 42 71 40 75', p),
+  stripe('M50 61 L50 75', p),
+  stripe('M56 61 C57 66 58 71 60 75', p),
   base(p),
 ].join('\n  ');
 
@@ -132,8 +136,25 @@ String knight(Palette p) => [
   base(p),
 ].join('\n  ');
 
-String svg(String inner) =>
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">\n  $inner\n</svg>\n';
+/// Per-piece size, scaled toward the centre of the base so every piece keeps
+/// its footing on the square. Pawns are clearly the smallest piece.
+const scales = {
+  'K': 0.95,
+  'Q': 0.95,
+  'R': 0.93,
+  'B': 0.95,
+  'N': 0.95,
+  'P': 0.85,
+};
+
+String svg(String inner, double scale) {
+  // Anchor point: centre of the base (50, 94).
+  final dx = (50 * (1 - scale)).toStringAsFixed(2);
+  final dy = (94 * (1 - scale)).toStringAsFixed(2);
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">\n'
+      '  <g transform="translate($dx $dy) scale($scale)">\n  $inner\n  </g>\n'
+      '</svg>\n';
+}
 
 void main() {
   final out = Directory('assets/pieces/knightly')..createSync(recursive: true);
@@ -146,8 +167,10 @@ void main() {
     'P': pawn,
   };
   for (final MapEntry(key: code, value: draw) in pieces.entries) {
-    File('${out.path}/w$code.svg').writeAsStringSync(svg(draw(white)));
-    File('${out.path}/b$code.svg').writeAsStringSync(svg(draw(black)));
+    File('${out.path}/w$code.svg')
+        .writeAsStringSync(svg(draw(white), scales[code]!));
+    File('${out.path}/b$code.svg')
+        .writeAsStringSync(svg(draw(black), scales[code]!));
   }
   stdout.writeln('Wrote 12 pieces to ${out.path}');
 }

@@ -18,7 +18,10 @@ enum _ColorChoice { white, random, black }
 
 /// Choose a bot and a colour, then start a game against the computer.
 class ComputerSetupScreen extends ConsumerStatefulWidget {
-  const ComputerSetupScreen({super.key});
+  const ComputerSetupScreen({super.key, this.initialBotId});
+
+  /// Bot to preselect (e.g. the card tapped in "Meet the bots").
+  final String? initialBotId;
 
   @override
   ConsumerState<ComputerSetupScreen> createState() =>
@@ -35,7 +38,9 @@ class _ComputerSetupScreenState extends ConsumerState<ComputerSetupScreen> {
     );
   }
 
-  BotProfile _bot = Bots.all.first;
+  late BotProfile _bot = widget.initialBotId == null
+      ? Bots.all.first
+      : Bots.byId(widget.initialBotId!);
   _ColorChoice _color = _ColorChoice.white;
 
   void _start() {
