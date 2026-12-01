@@ -6,7 +6,7 @@ A premium, offline-first chess app for iOS and Android, built with Flutter.
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture, technology
 choices and milestone roadmap.
 
-## Status — Phase 2 (Gameplay)
+## Status — Phase 3 (Learning)
 
 - Knightly design system (palette, Fraunces + Inter typography, cards, tags)
 - Five-tab navigation: Home · Play · Learn · Puzzles · Profile
@@ -18,6 +18,9 @@ choices and milestone roadmap.
 - **Play the Computer**: six on-device Stockfish 19 bots from 400 to 2500,
   human-like beginner bots, explained hints, takebacks
 - Autosaved games, Continue game, Profile stats, achievements and history
+- **Learn**: 15 interactive beginner lessons with stars and progress
+- **Puzzles**: daily puzzle, themed sets, puzzle rating, streak and accuracy
+- Settings: 6 board themes and 7 piece sets (incl. 6 open-licensed SVG sets)
 
 ## Run
 

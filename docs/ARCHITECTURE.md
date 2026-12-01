@@ -157,14 +157,19 @@ run on device/emulator.
   achievements and game history
 - Deferred: clocks and draw offers (Phase 5 polish)
 
-### Phase 3 — Learning
-- Lesson data format (JSON assets): steps with FEN, prompt, expected move(s),
-  explanation, arrows/highlights
-- `LessonController` driving the shared board ("Move the knight to f3")
-- Courses: Rules & Pieces → Tactics → Openings → Checkmate patterns → Strategy;
-  Beginner / Intermediate / Advanced paths with Duolingo-style progress
-- Puzzles: curated offline pack, daily puzzle, mate-in-1/2, themes, streaks,
-  accuracy, progressive rating
+### Phase 3 — Learning ✅ (beginner path; more courses to come)
+- Lessons as type-checked Dart data (not JSON) — a test replays every lesson
+  and proves every position/move legal and every mate a mate
+- Step types: explain, square quiz (answers from the rules engine), guided
+  move with scripted replies, tailored wrong-move feedback, hints, stars
+- Beginner path: 15 lessons (Pieces, Special Moves & Check, First Mates);
+  sequential unlocks, progress in sembast, Continue learning on Home
+- Puzzles: 23 hand-checked puzzles (mate in 1/2, forks, pins & skewers,
+  discovered attacks); a Dart mate solver proves mates are exact and accepts
+  any correct mating line; Elo puzzle rating (first attempt only), day
+  streak, accuracy, daily puzzle, level-matched practice
+- Next: Intermediate/Advanced courses; a much larger bundled puzzle set
+  (the lichess puzzle database is CC0)
 
 ### Phase 4 — Intelligence
 - Post-game analysis: engine evaluation per move, classification

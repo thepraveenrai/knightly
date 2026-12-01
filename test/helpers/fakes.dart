@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:knightly/chess/chess.dart';
 import 'package:knightly/data/game_repository.dart';
 import 'package:knightly/data/lesson_progress.dart';
+import 'package:knightly/data/puzzle_progress.dart';
 import 'package:knightly/data/providers.dart';
 import 'package:knightly/features/game/game_controller.dart';
 import 'package:knightly/features/learn/lesson_controller.dart';
@@ -77,6 +78,9 @@ List<Override> testOverrides({
     gameRepositoryProvider.overrideWithValue(repo),
     lessonProgressRepositoryProvider.overrideWithValue(
       SembastLessonProgressRepository(db),
+    ),
+    puzzleProgressRepositoryProvider.overrideWithValue(
+      SembastPuzzleProgressRepository(db),
     ),
     botPacingProvider.overrideWithValue(Duration.zero),
     lessonReplyDelayProvider.overrideWithValue(Duration.zero),

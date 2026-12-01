@@ -238,6 +238,42 @@ void main() {
     expect(find.text('1 of 15 lessons'), findsOneWidget);
   });
 
+  testWidgets('Puzzles: solve a mate-in-1 and the rating goes up', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Puzzles').last);
+    await tester.pumpAndSettle();
+    expect(find.text('800'), findsOneWidget, reason: 'starting rating');
+
+    final tile = find.byKey(const ValueKey('theme-mateIn1'));
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    // Closest unseen mate-in-1 to 800 is the knight-guarded queen mate.
+    Offset at(String name) {
+      final rect = tester.getRect(find.byKey(const ValueKey('puzzle-board')));
+      final s = rect.width / 8;
+      final sq = Square.fromName(name);
+      return rect.topLeft + Offset((sq.file + .5) * s, (7 - sq.rank + .5) * s);
+    }
+
+    await tester.tapAt(at('h5'));
+    await tester.pump();
+    await tester.tapAt(at('h7'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Solved!'), findsOneWidget);
+    expect(find.textContaining('rating +16'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+    await tester.pumpAndSettle();
+    expect(find.text('816'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
+  });
+
   testWidgets('board renders a read-only position', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

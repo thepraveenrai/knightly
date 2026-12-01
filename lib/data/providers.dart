@@ -6,6 +6,7 @@ import '../chess/chess.dart';
 import '../learn/lesson_catalog.dart';
 import 'game_repository.dart';
 import 'lesson_progress.dart';
+import 'puzzle_progress.dart';
 import 'saved_game.dart';
 import 'stockfish_engine.dart';
 
@@ -78,3 +79,20 @@ final playerStatsProvider = Provider<PlayerStats>((ref) {
 final ongoingGamePreviewProvider = Provider<ChessGame?>(
   (ref) => ref.watch(ongoingGameProvider)?.toGame(),
 );
+
+/// Puzzle rating, streak and per-puzzle results.
+final puzzleProgressRepositoryProvider = Provider<PuzzleProgressRepository>(
+  (ref) => SembastPuzzleProgressRepository(ref.watch(databaseProvider)),
+);
+
+/// (stats, records) together; refreshes when puzzle progress changes.
+final puzzleProgressProvider =
+    StreamProvider<(PuzzleStats, Map<String, PuzzleRecord>)>((ref) async* {
+      final repo = ref.watch(puzzleProgressRepositoryProvider);
+      Future<(PuzzleStats, Map<String, PuzzleRecord>)> load() async =>
+          (await repo.stats(), await repo.records());
+      yield await load();
+      await for (final _ in repo.changes) {
+        yield await load();
+      }
+    });
