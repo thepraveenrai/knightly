@@ -349,6 +349,51 @@ void main() {
     expect(calls, contains('HapticFeedbackType.selectionClick'));
   });
 
+  testWidgets('Abort game discards it and leaves the game screen', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await openPassAndPlay(tester);
+    await tester.tapAt(squareCenter(tester, 'e2'));
+    await tester.pump();
+    await tester.tapAt(squareCenter(tester, 'e4'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('abort-game')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abort'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('game-board')), findsNothing);
+    expect(find.text('Meet the bots'), findsOneWidget, reason: 'back on Play');
+    expect(
+      find.byKey(const ValueKey('continue-game')),
+      findsNothing,
+      reason: 'aborted game is not offered to continue',
+    );
+  });
+
+  testWidgets('Go Home from the game-over sheet', (tester) async {
+    await pumpApp(tester);
+    await openPassAndPlay(tester);
+    for (final (f, t) in [
+      ('f2', 'f3'),
+      ('e7', 'e5'),
+      ('g2', 'g4'),
+      ('d8', 'h4'),
+    ]) {
+      await tester.tapAt(squareCenter(tester, f));
+      await tester.pump();
+      await tester.tapAt(squareCenter(tester, t));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const ValueKey('go-home')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ready for a game?'), findsOneWidget);
+  });
+
   testWidgets('board renders a read-only position', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

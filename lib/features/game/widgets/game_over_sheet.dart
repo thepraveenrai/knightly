@@ -12,17 +12,21 @@ Future<void> showGameOverSheet(
   required VoidCallback onRematch,
   VoidCallback? onUndo,
   VoidCallback? onReview,
+  VoidCallback? onGoHome,
   Side? playerSide,
   String? opponentName,
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    // Size to the content (scrolls if a small screen can't fit it).
+    isScrollControlled: true,
     builder: (context) => _GameOverSheet(
       status: status,
       moveCount: moveCount,
       onRematch: onRematch,
       onUndo: onUndo,
       onReview: onReview,
+      onGoHome: onGoHome,
       playerSide: playerSide,
       opponentName: opponentName,
     ),
@@ -36,6 +40,7 @@ class _GameOverSheet extends StatelessWidget {
     required this.onRematch,
     this.onUndo,
     this.onReview,
+    this.onGoHome,
     this.playerSide,
     this.opponentName,
   });
@@ -45,6 +50,7 @@ class _GameOverSheet extends StatelessWidget {
   final VoidCallback onRematch;
   final VoidCallback? onUndo;
   final VoidCallback? onReview;
+  final VoidCallback? onGoHome;
 
   /// Set for games against the computer.
   final Side? playerSide;
@@ -63,85 +69,109 @@ class _GameOverSheet extends StatelessWidget {
     final fullMoves = (moveCount / 2).ceil();
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconBadge(
-              icon: winner == null
-                  ? Icons.handshake_outlined
-                  : Icons.emoji_events_rounded,
-              background: const Color(0x33C8A96B),
-              foreground: KnightlyColors.goldDeep,
-              size: 64,
-            ),
-            const SizedBox(height: Space.md),
-            Eyebrow(status.headline),
-            const SizedBox(height: Space.xs),
-            Text(title, style: text.displaySmall),
-            const SizedBox(height: Space.xs),
-            Text(
-              status.explanation,
-              style: text.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: Space.xs),
-            Text(
-              '${status.result}  ·  $fullMoves ${fullMoves == 1 ? 'move' : 'moves'}',
-              style: text.labelMedium?.copyWith(color: KnightlyColors.inkFaint),
-            ),
-            const SizedBox(height: Space.lg),
-            if (onReview != null) ...[
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  key: const ValueKey('review-game'),
-                  onPressed: () {
-                    Navigator.pop(context);
-                    onReview!();
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: KnightlyColors.gold,
-                    foregroundColor: KnightlyColors.navy,
-                  ),
-                  icon: const Icon(Icons.insights_rounded),
-                  label: const Text('Review game'),
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconBadge(
+                icon: winner == null
+                    ? Icons.handshake_outlined
+                    : Icons.emoji_events_rounded,
+                background: const Color(0x33C8A96B),
+                foreground: KnightlyColors.goldDeep,
+                size: 64,
+              ),
+              const SizedBox(height: Space.md),
+              Eyebrow(status.headline),
+              const SizedBox(height: Space.xs),
+              Text(title, style: text.displaySmall),
+              const SizedBox(height: Space.xs),
+              Text(
+                status.explanation,
+                style: text.bodyMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: Space.xs),
+              Text(
+                '${status.result}  ·  $fullMoves ${fullMoves == 1 ? 'move' : 'moves'}',
+                style: text.labelMedium?.copyWith(
+                  color: KnightlyColors.inkFaint,
                 ),
               ),
-              const SizedBox(height: Space.sm),
-            ],
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
+              const SizedBox(height: Space.lg),
+              if (onReview != null) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const ValueKey('review-game'),
                     onPressed: () {
                       Navigator.pop(context);
-                      onRematch();
+                      onReview!();
                     },
-                    icon: const Icon(Icons.replay_rounded),
-                    label: const Text('Play again'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: KnightlyColors.gold,
+                      foregroundColor: KnightlyColors.navy,
+                    ),
+                    icon: const Icon(Icons.insights_rounded),
+                    label: const Text('Review game'),
                   ),
                 ),
-                if (onUndo != null) ...[
-                  const SizedBox(width: Space.sm),
+                const SizedBox(height: Space.sm),
+              ],
+              Row(
+                children: [
                   Expanded(
-                    child: OutlinedButton(
+                    child: OutlinedButton.icon(
                       onPressed: () {
                         Navigator.pop(context);
-                        onUndo!();
+                        onRematch();
                       },
-                      child: const Text('Take back'),
+                      icon: const Icon(Icons.replay_rounded),
+                      label: const Text('Play again'),
+                    ),
+                  ),
+                  if (onUndo != null) ...[
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          onUndo!();
+                        },
+                        child: const Text('Take back'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: Space.xs),
+              Row(
+                children: [
+                  if (onGoHome != null)
+                    Expanded(
+                      child: TextButton.icon(
+                        key: const ValueKey('go-home'),
+                        onPressed: () {
+                          Navigator.pop(context);
+                          onGoHome!();
+                        },
+                        icon: const Icon(Icons.home_rounded),
+                        label: const Text('Go Home'),
+                      ),
+                    ),
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.visibility_outlined),
+                      label: const Text('View board'),
                     ),
                   ),
                 ],
-              ],
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('View board'),
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );

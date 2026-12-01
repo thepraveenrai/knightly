@@ -32,6 +32,9 @@ abstract interface class AnalysisRepository {
 
   /// Accuracy summaries of all reviewed games, oldest first.
   Future<List<AnalysisSummary>> summaries();
+
+  /// Deletes the cached reviews of [gameIds].
+  Future<void> deleteFor(Iterable<String> gameIds);
 }
 
 class SembastAnalysisRepository implements AnalysisRepository {
@@ -67,6 +70,13 @@ class SembastAnalysisRepository implements AnalysisRepository {
       'accB': blackAccuracy,
       'at': DateTime.now().millisecondsSinceEpoch,
     });
+  }
+
+  @override
+  Future<void> deleteFor(Iterable<String> gameIds) async {
+    final ids = gameIds.toList();
+    if (ids.isEmpty) return;
+    await _store.records(ids).delete(await _db);
   }
 
   @override

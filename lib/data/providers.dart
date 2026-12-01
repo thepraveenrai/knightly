@@ -107,3 +107,12 @@ final analysisRepositoryProvider = Provider<AnalysisRepository>(
 final analysisSummariesProvider = FutureProvider<List<AnalysisSummary>>(
   (ref) => ref.watch(analysisRepositoryProvider).summaries(),
 );
+
+/// Permanently deletes finished games and their reviews (unfinished games,
+/// puzzle and lesson progress are kept). Returns how many games were removed.
+Future<int> clearGameHistory(WidgetRef ref) async {
+  final ids = await ref.read(gameRepositoryProvider).clearFinished();
+  await ref.read(analysisRepositoryProvider).deleteFor(ids);
+  ref.invalidate(analysisSummariesProvider);
+  return ids.length;
+}

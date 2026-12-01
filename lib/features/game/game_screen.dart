@@ -43,6 +43,7 @@ class GameScreen extends ConsumerWidget {
           opponentName: bot?.name,
           onRematch: controller.restart,
           onReview: () => context.push(Routes.review(controller.gameId)),
+          onGoHome: () => context.go(Routes.home),
           onUndo:
               next.reason == GameEndReason.resignation ||
                   next.reason == GameEndReason.checkmate
@@ -95,6 +96,7 @@ class GameScreen extends ConsumerWidget {
               _MenuAction.copyPgn => _copyPgn(context, controller),
               _MenuAction.appearance => context.push(Routes.settings),
               _MenuAction.newGame => _confirmNewGame(context, controller),
+              _MenuAction.abort => _confirmAbort(context, controller),
             },
             itemBuilder: (context) => [
               if (!setup.isComputer)
@@ -115,6 +117,17 @@ class GameScreen extends ConsumerWidget {
                 value: _MenuAction.newGame,
                 child: Text('New game'),
               ),
+              if (game.status.isOngoing && game.moves.isNotEmpty) ...[
+                const PopupMenuDivider(),
+                const PopupMenuItem(
+                  key: ValueKey('abort-game'),
+                  value: _MenuAction.abort,
+                  child: Text(
+                    'Abort game',
+                    style: TextStyle(color: KnightlyColors.danger),
+                  ),
+                ),
+              ],
             ],
           ),
         ],
@@ -276,6 +289,29 @@ class GameScreen extends ConsumerWidget {
     if (ok) controller.restart();
   }
 
+  Future<void> _confirmAbort(
+    BuildContext context,
+    GameController controller,
+  ) async {
+    final ok = await _confirm(
+      context,
+      title: 'Abort this game?',
+      message:
+          'The game will be discarded — no result is recorded and it won\'t '
+          'appear in your history.',
+      confirmLabel: 'Abort',
+      destructive: true,
+    );
+    if (!ok) return;
+    await controller.abort();
+    if (!context.mounted) return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(Routes.home);
+    }
+  }
+
   Future<void> _confirmResign(
     BuildContext context,
     GameController controller,
@@ -327,7 +363,7 @@ class GameScreen extends ConsumerWidget {
   }
 }
 
-enum _MenuAction { autoRotate, appearance, copyPgn, newGame }
+enum _MenuAction { autoRotate, appearance, copyPgn, newGame, abort }
 
 class _EngineErrorBanner extends StatelessWidget {
   const _EngineErrorBanner({required this.message, this.onRetry});

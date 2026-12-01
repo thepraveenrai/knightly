@@ -472,6 +472,18 @@ class GameController extends Notifier<GameViewState> {
     }
   }
 
+  /// Abandons the game: stops the engine and deletes the saved record, so
+  /// it neither counts as a result nor appears under "Continue game".
+  Future<void> abort() async {
+    _cancelEngineWork();
+    _announced = false;
+    try {
+      await ref.read(gameRepositoryProvider).delete(_id);
+    } on Object {
+      // Nothing saved yet, or storage unavailable — nothing to undo.
+    }
+  }
+
   void flipBoard() {
     state = state.copyWith(orientation: state.orientation.opposite);
   }

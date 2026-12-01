@@ -160,7 +160,11 @@ class ProfileScreen extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: Space.xl),
-        const SectionHeader(title: 'Game history'),
+        SectionHeader(
+          title: 'Game history',
+          actionLabel: games.any((g) => g.isFinished) ? 'Clear' : null,
+          onAction: () => _confirmClearHistory(context, ref, games),
+        ),
         if (games.isEmpty)
           KnightlyCard(
             child: Column(
@@ -389,4 +393,51 @@ class _ProgressCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+Future<void> _confirmClearHistory(
+  BuildContext context,
+  WidgetRef ref,
+  List<SavedGame> games,
+) async {
+  final finished = games.where((g) => g.isFinished).length;
+  final keepsOngoing = games.any((g) => !g.isFinished);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Clear game history?'),
+      content: Text(
+        'This permanently deletes your $finished finished '
+        '${finished == 1 ? 'game' : 'games'} and their reviews. Your game '
+        'stats and accuracy trend start over. This can\'t be undone.\n\n'
+        'Puzzle and lesson progress are kept'
+        '${keepsOngoing ? ', and your unfinished game stays available.' : '.'}',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('confirm-clear-history'),
+          style: FilledButton.styleFrom(
+            backgroundColor: KnightlyColors.danger,
+            minimumSize: const Size(64, 44),
+          ),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  final removed = await clearGameHistory(ref);
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        'Deleted $removed ${removed == 1 ? 'game' : 'games'} from your history.',
+      ),
+    ),
+  );
 }

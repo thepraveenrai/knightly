@@ -22,6 +22,10 @@ abstract interface class GameRepository {
 
   Future<void> delete(String id);
 
+  /// Permanently deletes every finished game; unfinished games are kept.
+  /// Returns the ids that were deleted.
+  Future<List<String>> clearFinished();
+
   /// Emits whenever games change (for live-updating screens).
   Stream<void> get changes;
 }
@@ -77,5 +81,15 @@ class SembastGameRepository implements GameRepository {
   Future<void> delete(String id) async {
     await _store.record(id).delete(await _db);
     _changes.add(null);
+  }
+
+  @override
+  Future<List<String>> clearFinished() async {
+    final db = await _db;
+    final finder = Finder(filter: Filter.equals('finished', true));
+    final ids = await _store.findKeys(db, finder: finder);
+    await _store.delete(db, finder: finder);
+    _changes.add(null);
+    return ids;
   }
 }
