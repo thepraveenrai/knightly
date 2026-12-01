@@ -13,31 +13,43 @@ const chessGlyphFonts = [
 /// The board only ever talks to this interface, so a bespoke illustrated or
 /// SVG piece set can replace [GlyphPieceSet] without touching board code.
 abstract interface class PieceSet {
+  String get id;
   String get name;
   Widget build(Piece piece, double squareSize);
 }
 
-/// Renders pieces from Unicode chess glyphs, layered so that white pieces get
-/// an ivory body with a navy outline and black pieces a solid navy body.
-///
-/// This is the Phase 1 placeholder set; it needs no assets and works offline.
+/// Renders pieces from Unicode chess glyphs (pawns as vectors), layered so
+/// that white pieces get a filled body with outline detail and black pieces a
+/// solid body with an edge stroke. Colours, edge and shadow define the style.
 class GlyphPieceSet implements PieceSet {
   const GlyphPieceSet({
+    this.id = 'classic',
+    this.name = 'Classic',
     this.whiteFill = const Color(0xFFFFFCF4),
     this.whiteLine = const Color(0xFF172638),
     this.blackFill = const Color(0xFF1A2533),
     this.blackLine = const Color(0xFF0B121B),
+    this.blackEdge = 0.012,
+    this.shadow = true,
   });
+
+  @override
+  final String id;
+  @override
+  final String name;
 
   final Color whiteFill;
   final Color whiteLine;
   final Color blackFill;
   final Color blackLine;
 
-  @override
-  String get name => 'Classic';
+  /// Width of the edge stroke on black pieces, as a fraction of the square.
+  final double blackEdge;
 
-  // U+FE0E forces text (not emoji) presentation, notably for the pawn.
+  /// Soft drop shadow under pieces.
+  final bool shadow;
+
+  // U+FE0E forces text (not emoji) presentation where vendors honour it.
   static const _vs = '︎';
 
   static const _solid = {
@@ -80,6 +92,8 @@ class GlyphPieceSet implements PieceSet {
           painter: _PawnPainter(
             fill: isWhite ? whiteFill : blackFill,
             line: isWhite ? whiteLine : blackLine,
+            shadow: shadow,
+            lineWidth: isWhite ? 3.2 : (blackEdge / 0.012) * 3.2,
           ),
         ),
       );
@@ -87,9 +101,15 @@ class GlyphPieceSet implements PieceSet {
 
     final solid = '${_solid[piece.role]}$_vs';
     final outline = '${_outline[piece.role]}$_vs';
-    const shadow = [
-      Shadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1.5)),
-    ];
+    final shadows = shadow
+        ? const [
+            Shadow(
+              color: Color(0x40000000),
+              blurRadius: 3,
+              offset: Offset(0, 1.5),
+            ),
+          ]
+        : null;
 
     return SizedBox.square(
       dimension: squareSize,
@@ -99,7 +119,7 @@ class GlyphPieceSet implements PieceSet {
           children: [
             Text(
               solid,
-              style: style(isWhite ? whiteFill : blackFill, shadows: shadow),
+              style: style(isWhite ? whiteFill : blackFill, shadows: shadows),
               textAlign: TextAlign.center,
             ),
             Text(
@@ -109,7 +129,7 @@ class GlyphPieceSet implements PieceSet {
                   : style(blackFill).copyWith(
                       foreground: Paint()
                         ..style = PaintingStyle.stroke
-                        ..strokeWidth = squareSize * 0.012
+                        ..strokeWidth = squareSize * blackEdge
                         ..color = blackLine,
                     ),
               textAlign: TextAlign.center,
@@ -121,13 +141,65 @@ class GlyphPieceSet implements PieceSet {
   }
 }
 
+/// The piece styles offered in Settings.
+abstract final class PieceSets {
+  /// Ivory and deep navy — the Knightly signature.
+  static const classic = GlyphPieceSet();
+
+  /// Burnished gold against navy with a gilded edge.
+  static const gilded = GlyphPieceSet(
+    id: 'gilded',
+    name: 'Gilded',
+    whiteFill: Color(0xFFEBD49C),
+    whiteLine: Color(0xFF4A3615),
+    blackFill: Color(0xFF172638),
+    blackLine: Color(0xFFC8A96B),
+    blackEdge: 0.022,
+  );
+
+  /// Bright white and graphite, crisp like polished stone.
+  static const marble = GlyphPieceSet(
+    id: 'marble',
+    name: 'Marble',
+    whiteFill: Color(0xFFFFFFFF),
+    whiteLine: Color(0xFF3F4A57),
+    blackFill: Color(0xFF3B4250),
+    blackLine: Color(0xFFE6E8EC),
+    blackEdge: 0.016,
+  );
+
+  /// Flat and shadowless, with soft slate pieces — calm for long sessions.
+  static const minimal = GlyphPieceSet(
+    id: 'minimal',
+    name: 'Minimal',
+    whiteFill: Color(0xFFF7F3EA),
+    whiteLine: Color(0xFF536477),
+    blackFill: Color(0xFF536477),
+    blackLine: Color(0xFF536477),
+    blackEdge: 0.004,
+    shadow: false,
+  );
+
+  static const all = <PieceSet>[classic, gilded, marble, minimal];
+
+  static PieceSet byId(String? id) =>
+      all.firstWhere((p) => p.id == id, orElse: () => classic);
+}
+
 /// A classic Staunton-style pawn drawn with vector paths, sized to sit with
 /// the glyph pieces (head, collar, flared body, base).
 class _PawnPainter extends CustomPainter {
-  const _PawnPainter({required this.fill, required this.line});
+  const _PawnPainter({
+    required this.fill,
+    required this.line,
+    this.shadow = true,
+    this.lineWidth = 3.2,
+  });
 
   final Color fill;
   final Color line;
+  final bool shadow;
+  final double lineWidth;
 
   /// Pawns are the smallest piece; keep them visibly shorter than the
   /// glyph-rendered pieces.
@@ -169,19 +241,19 @@ class _PawnPainter extends CustomPainter {
         ),
       );
 
-    final shadow = Paint()
+    final shadowPaint = Paint()
       ..color = const Color(0x40000000)
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2.5 * u);
     final fillPaint = Paint()..color = fill;
     final linePaint = Paint()
       ..color = line
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.2 * u
+      ..strokeWidth = lineWidth * u
       ..strokeJoin = StrokeJoin.round;
 
     // Draw back to front so outlines between parts stay visible.
-    for (final part in [base, stem, body]) {
-      canvas.drawPath(part.shift(Offset(0, 1.5 * u)), shadow);
+    for (final part in shadow ? [base, stem, body] : const <Path>[]) {
+      canvas.drawPath(part.shift(Offset(0, 1.5 * u)), shadowPaint);
     }
     for (final part in [stem, base, body]) {
       canvas
@@ -191,5 +263,9 @@ class _PawnPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PawnPainter old) => old.fill != fill || old.line != line;
+  bool shouldRepaint(_PawnPainter old) =>
+      old.fill != fill ||
+      old.line != line ||
+      old.shadow != shadow ||
+      old.lineWidth != lineWidth;
 }

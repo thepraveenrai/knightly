@@ -74,6 +74,9 @@ class _DragState {
   Square? over;
 }
 
+/// Built once; GoogleFonts styles are not free to construct per frame.
+final _coordinateStyle = GoogleFonts.inter(fontWeight: FontWeight.w700);
+
 class _KnightlyBoardState extends State<KnightlyBoard>
     with SingleTickerProviderStateMixin {
   late final AnimationController _anim = AnimationController(
@@ -222,7 +225,7 @@ class _KnightlyBoardState extends State<KnightlyBoard>
                 geometry: geo,
                 theme: widget.theme,
                 showCoordinates: widget.showCoordinates,
-                coordinateStyle: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                coordinateStyle: _coordinateStyle,
                 lastMove: widget.lastMove,
                 selected: widget.selected,
                 checkSquare: widget.checkSquare,

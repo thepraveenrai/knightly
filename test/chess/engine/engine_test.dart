@@ -30,6 +30,9 @@ class ScriptedTransport implements UciTransport {
 
   @override
   Future<void> close() async => closed = true;
+
+  /// Simulates the engine process exiting.
+  Future<void> die() => _out.close();
 }
 
 void main() {
@@ -163,6 +166,43 @@ void main() {
         engine.search(req),
       ]);
       expect(results.map((r) => r.bestMove), ['e2e4', 'g1f3']);
+    });
+
+    test('a failed start is retried on the next request', () async {
+      var attempts = 0;
+      final t = ScriptedTransport()..replies.add(['bestmove e2e4']);
+      final e = UciEngine(() async {
+        attempts++;
+        if (attempts == 1) throw StateError('no engine');
+        return t;
+      });
+      final req = EngineRequest(
+        startFen: ChessGame.standard().startFen,
+        limit: const DepthLimit(1),
+      );
+      await expectLater(
+        e.search(req),
+        throwsA(isA<EngineUnavailableException>()),
+      );
+      expect((await e.search(req)).bestMove, 'e2e4');
+      expect(attempts, 2);
+    });
+
+    test('engine dying mid-search fails it, then reconnects', () async {
+      final first = ScriptedTransport();
+      final second = ScriptedTransport()..replies.add(['bestmove d2d4']);
+      var n = 0;
+      final e = UciEngine(() async => ++n == 1 ? first : second);
+      final req = EngineRequest(
+        startFen: ChessGame.standard().startFen,
+        limit: const DepthLimit(1),
+      );
+      final pending = e.search(req); // no scripted reply: stays pending
+      await pumpEventQueue();
+      await first.die();
+      await expectLater(pending, throwsA(isA<EngineUnavailableException>()));
+      expect((await e.search(req)).bestMove, 'd2d4');
+      expect(n, 2);
     });
 
     test('bestmove (none) yields null', () async {

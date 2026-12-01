@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../chess/chess.dart';
-import '../../chessboard/chessboard.dart';
+import '../shared/app_board.dart';
 import '../../core/theme/knightly_colors.dart';
 import '../../core/theme/knightly_spacing.dart';
 import '../../core/widgets/common.dart';
@@ -42,7 +42,7 @@ class ContinueGameCard extends ConsumerWidget {
             SizedBox(
               width: 84,
               child: IgnorePointer(
-                child: KnightlyBoard(
+                child: AppBoard(
                   position: game.position,
                   orientation: saved.playerSide ?? Side.white,
                   showCoordinates: false,

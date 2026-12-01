@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/router.dart';
 import '../../chess/chess.dart';
 import '../../chessboard/chessboard.dart';
+import '../shared/app_board.dart';
 import '../../core/theme/knightly_colors.dart';
 import '../../core/theme/knightly_spacing.dart';
 import '../../core/widgets/common.dart';
@@ -159,7 +160,7 @@ class _DailyPuzzleCard extends StatelessWidget {
           SizedBox(
             width: 112,
             child: IgnorePointer(
-              child: KnightlyBoard(
+              child: AppBoard(
                 position: _preview.position,
                 showCoordinates: false,
                 animate: false,

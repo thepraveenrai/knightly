@@ -108,12 +108,19 @@ class _NavItem extends StatelessWidget {
               child: Icon(selected ? activeIcon : icon, color: color, size: 24),
             ),
             const SizedBox(height: 3),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: color,
-                letterSpacing: 0.2,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            // Scales down instead of overflowing at large system font sizes.
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: color,
+                    letterSpacing: 0.2,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
               ),
             ),
           ],

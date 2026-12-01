@@ -45,6 +45,12 @@ class ProfileScreen extends ConsumerWidget {
 
     return TabPage(
       title: 'Profile',
+      trailing: IconButton(
+        key: const ValueKey('open-settings'),
+        tooltip: 'Settings',
+        onPressed: () => context.push(Routes.settings),
+        icon: const Icon(Icons.settings_outlined),
+      ),
       children: [
         KnightlyCard(
           child: Row(
@@ -95,6 +101,7 @@ class ProfileScreen extends ConsumerWidget {
           crossAxisCount: 3,
           mainAxisSpacing: Space.sm,
           crossAxisSpacing: Space.sm,
+          childAspectRatio: 0.92,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: [
@@ -112,15 +119,18 @@ class ProfileScreen extends ConsumerWidget {
                       size: 30,
                     ),
                     const SizedBox(height: Space.xs),
-                    Text(
-                      label,
-                      style: text.labelMedium?.copyWith(
-                        color: unlocked
-                            ? KnightlyColors.ink
-                            : KnightlyColors.inkFaint,
+                    Flexible(
+                      child: Text(
+                        label,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelMedium?.copyWith(
+                          color: unlocked
+                              ? KnightlyColors.ink
+                              : KnightlyColors.inkFaint,
+                        ),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
                       ),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
                     ),
                   ],
                 ),

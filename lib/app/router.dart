@@ -11,6 +11,7 @@ import '../features/play/computer_setup_screen.dart';
 import '../features/play/play_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/puzzles/puzzles_screen.dart';
+import '../features/settings/settings_screen.dart';
 import '../features/shell/app_shell.dart';
 
 /// Route paths, so features never hard-code strings.
@@ -21,6 +22,7 @@ abstract final class Routes {
   static const learn = '/learn';
   static const puzzles = '/puzzles';
   static const profile = '/profile';
+  static const settings = '/settings';
 
   /// Full-screen game routes sit above the tab shell.
   static const localGame = '/game/local';
@@ -67,6 +69,11 @@ GoRouter createRouter() => GoRouter(
         _branch(Routes.puzzles, const PuzzlesScreen()),
         _branch(Routes.profile, const ProfileScreen()),
       ],
+    ),
+    GoRoute(
+      path: Routes.settings,
+      parentNavigatorKey: _rootKey,
+      builder: (context, state) => const SettingsScreen(),
     ),
     GoRoute(
       path: Routes.localGame,

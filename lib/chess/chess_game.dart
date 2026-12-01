@@ -66,7 +66,11 @@ final class ChessGame {
   late final Map<Square, Set<Square>> legalMoves = _computeLegalMoves();
 
   Map<Square, Set<Square>> _computeLegalMoves() {
-    if (status.isOver) return const {};
+    // Resignation is the only end that freezes the board here. Mate and
+    // stalemate have no legal moves anyway, and draw rules are enforced by
+    // callers via [status]; not consulting it keeps replays O(n) instead of
+    // recomputing repetition history on every move.
+    if (resignedBy != null) return const {};
     final pos = position;
     final result = <Square, Set<Square>>{};
     makeLegalMoves(pos).forEach((from, dests) {

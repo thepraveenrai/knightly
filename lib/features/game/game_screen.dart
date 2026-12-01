@@ -1,12 +1,16 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../chess/chess.dart';
 import '../../chessboard/chessboard.dart';
+import '../shared/app_board.dart';
 import '../../core/theme/knightly_colors.dart';
 import '../../core/theme/knightly_spacing.dart';
 import '../play/bot_avatar.dart';
+import '../../app/router.dart';
+import '../../data/settings.dart';
 import 'game_controller.dart';
 import 'widgets/game_over_sheet.dart';
 import 'widgets/hint_card.dart';
@@ -51,12 +55,14 @@ class GameScreen extends ConsumerWidget {
     final bottomSide = state.orientation;
     final last = game.lastMove;
     final hint = state.hint;
+    final pieces = ref.watch(boardSettingsProvider).pieceSet;
 
     Widget bar(Side side) {
       final isBot = setup.isComputer && side != setup.playerSide;
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.sm),
         child: PlayerBar(
+          pieceSet: pieces,
           side: side,
           game: game,
           name: !setup.isComputer
@@ -86,6 +92,7 @@ class GameScreen extends ConsumerWidget {
                 !state.autoRotate,
               ),
               _MenuAction.copyPgn => _copyPgn(context, controller),
+              _MenuAction.appearance => context.push(Routes.settings),
               _MenuAction.newGame => _confirmNewGame(context, controller),
             },
             itemBuilder: (context) => [
@@ -95,6 +102,10 @@ class GameScreen extends ConsumerWidget {
                   checked: state.autoRotate,
                   child: const Text('Rotate board each turn'),
                 ),
+              const PopupMenuItem(
+                value: _MenuAction.appearance,
+                child: Text('Board & pieces'),
+              ),
               const PopupMenuItem(
                 value: _MenuAction.copyPgn,
                 child: Text('Copy PGN'),
@@ -125,7 +136,7 @@ class GameScreen extends ConsumerWidget {
                           constraints: const BoxConstraints(maxWidth: 560),
                           child: Stack(
                             children: [
-                              KnightlyBoard(
+                              AppBoard(
                                 key: const ValueKey('game-board'),
                                 position: game.position,
                                 orientation: state.orientation,
@@ -150,6 +161,7 @@ class GameScreen extends ConsumerWidget {
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(6),
                                     child: PromotionPicker(
+                                      pieceSet: pieces,
                                       side: game.turn,
                                       onSelected: controller.completePromotion,
                                       onCancel: controller.cancelPromotion,
@@ -314,7 +326,7 @@ class GameScreen extends ConsumerWidget {
   }
 }
 
-enum _MenuAction { autoRotate, copyPgn, newGame }
+enum _MenuAction { autoRotate, appearance, copyPgn, newGame }
 
 class _EngineErrorBanner extends StatelessWidget {
   const _EngineErrorBanner({required this.message, this.onRetry});

@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:knightly/app/app.dart';
 import 'package:knightly/chess/chess.dart';
 import 'package:knightly/chessboard/chessboard.dart';
+import 'package:knightly/data/settings.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fakes.dart';
@@ -141,6 +142,60 @@ void main() {
     await tester.tap(find.text('Home').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('continue-game')), findsOneWidget);
+  });
+
+  testWidgets('Settings: change board and piece style', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Profile').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ivory & Slate · Classic pieces'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('board-emerald')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('pieces-gilded')));
+    await tester.tap(find.byKey(const ValueKey('pieces-gilded')));
+    await tester.pumpAndSettle();
+    final s = ProviderScope.containerOf(
+      tester.element(find.byKey(const ValueKey('pieces-gilded'))),
+    ).read(boardSettingsProvider);
+    expect(s.boardTheme.id, 'emerald');
+    expect(s.pieceSet.id, 'gilded');
+
+    // The preview board at the top reflects the choice.
+    await tester.scrollUntilVisible(
+      find.text('Emerald · Gilded pieces'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final board = tester.widget<KnightlyBoard>(
+      find.descendant(
+        of: find.byKey(const ValueKey('settings-preview')),
+        matching: find.byType(KnightlyBoard),
+      ),
+    );
+    expect(board.theme.id, 'emerald');
+    expect(board.pieceSet.id, 'gilded');
+  });
+
+  testWidgets('large system text: every tab lays out without overflow', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpApp(tester);
+    for (final tab in ['Play', 'Learn', 'Puzzles', 'Profile', 'Home']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Play').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-computer-setup')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('start-computer-game')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('board renders a read-only position', (tester) async {

@@ -39,17 +39,61 @@ class UciEngine implements ChessEngine {
   int? _multiPv;
   String? _strengthKey;
 
+  /// Longest we wait for `readyok`.
+  static const readyTimeout = Duration(seconds: 10);
+
+  /// Grace period on top of a search's own limit before we assume the engine
+  /// is stuck or dead.
+  static const searchGrace = Duration(seconds: 20);
+
   Future<UciTransport> _ensureTransport() {
     if (_disposed) {
       return Future.error(const EngineUnavailableException('disposed'));
     }
-    return _transport ??= _connect().then((t) {
-      _sub = t.output.listen(_onLine);
-      t
-        ..send('setoption name Hash value 64')
-        ..send('setoption name Threads value 2');
-      return t;
-    });
+    return _transport ??= _connect().then(
+      (t) {
+        _sub = t.output.listen(
+          _onLine,
+          onDone: () => _reset('engine exited'),
+          onError: (Object _) => _reset('engine output failed'),
+        );
+        t
+          ..send('setoption name Hash value 64')
+          ..send('setoption name Threads value 2');
+        return t;
+      },
+      onError: (Object e) {
+        // Don't cache a failed start: the next request retries.
+        _transport = null;
+        throw e is EngineUnavailableException
+            ? e
+            : EngineUnavailableException('$e');
+      },
+    );
+  }
+
+  /// Drops the current connection so the next request starts a fresh engine,
+  /// failing any search in flight.
+  void _reset(String reason) {
+    final transport = _transport;
+    _transport = null;
+    _multiPv = null;
+    _strengthKey = null;
+    unawaited(_sub?.cancel());
+    _sub = null;
+    final active = _active;
+    _active = null;
+    if (active != null && !active.completer.isCompleted) {
+      active.completer.completeError(EngineUnavailableException(reason));
+    }
+    final ready = _ready;
+    _ready = null;
+    if (ready != null && !ready.isCompleted) {
+      ready.completeError(EngineUnavailableException(reason));
+    }
+    if (transport != null) {
+      unawaited(transport.then((t) => t.close()).catchError((Object _) {}));
+    }
   }
 
   void _onLine(String line) {
@@ -79,8 +123,19 @@ class UciEngine implements ChessEngine {
   Future<void> _isReady(UciTransport t) {
     final ready = _ready ??= Completer<void>();
     t.send('isready');
-    return ready.future;
+    return ready.future.timeout(
+      readyTimeout,
+      onTimeout: () {
+        _reset('engine not responding');
+        throw const EngineUnavailableException('engine not responding');
+      },
+    );
   }
+
+  static Duration _searchBudget(SearchLimit limit) => switch (limit) {
+    MoveTimeLimit(:final duration) => duration + searchGrace,
+    _ => searchGrace + searchGrace,
+  };
 
   Future<T> _enqueue<T>(Future<T> Function() task) {
     final result = _queue.then((_) => task());
@@ -111,7 +166,13 @@ class UciEngine implements ChessEngine {
     t
       ..send('position fen ${request.startFen}$moves')
       ..send('go ${request.limit.uci}');
-    return active.completer.future;
+    return active.completer.future.timeout(
+      _searchBudget(request.limit),
+      onTimeout: () {
+        _reset('search timed out');
+        throw const EngineUnavailableException('search timed out');
+      },
+    );
   });
 
   void _applyOptions(UciTransport t, EngineRequest request) {
