@@ -27,6 +27,8 @@ void main() {
         child: const KnightlyApp(),
       ),
     );
+    // Bundled fonts load asynchronously; let them finish inside the test.
+    await tester.runAsync(GoogleFonts.pendingFonts);
     await tester.pumpAndSettle();
   }
 
