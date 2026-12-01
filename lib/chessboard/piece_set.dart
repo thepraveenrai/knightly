@@ -60,7 +60,7 @@ class GlyphPieceSet implements PieceSet {
 
   @override
   Widget build(Piece piece, double squareSize) {
-    final fontSize = squareSize * 0.82;
+    final fontSize = squareSize * 0.9;
     TextStyle style(Color color, {List<Shadow>? shadows}) => TextStyle(
       fontSize: fontSize,
       height: 1.0,
@@ -129,8 +129,19 @@ class _PawnPainter extends CustomPainter {
   final Color fill;
   final Color line;
 
+  /// Pawns are the smallest piece; keep them visibly shorter than the
+  /// glyph-rendered pieces.
+  static const _scale = 0.84;
+
   @override
   void paint(Canvas canvas, Size size) {
+    // Shrink toward the bottom-centre so the pawn keeps its baseline.
+    canvas
+      ..translate(
+        size.width * (1 - _scale) / 2,
+        size.height * (1 - _scale) * 0.8,
+      )
+      ..scale(_scale);
     final u = size.width / 100;
     Offset p(double x, double y) => Offset(x * u, y * u);
 
