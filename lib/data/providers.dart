@@ -3,7 +3,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sembast/sembast_io.dart';
 
 import '../chess/engine/chess_engine.dart';
+import '../learn/lesson_catalog.dart';
 import 'game_repository.dart';
+import 'lesson_progress.dart';
 import 'saved_game.dart';
 import 'stockfish_engine.dart';
 
@@ -15,14 +17,37 @@ final chessEngineProvider = Provider<ChessEngine>((ref) {
   return engine;
 });
 
-/// Local game storage.
-final gameRepositoryProvider = Provider<GameRepository>((ref) {
-  Future<Database> open() async {
-    final dir = await getApplicationSupportDirectory();
-    return databaseFactoryIo.openDatabase('${dir.path}/knightly.db');
-  }
+/// The on-device database shared by all repositories (opened once).
+final databaseProvider = Provider<Future<Database>>((ref) async {
+  final dir = await getApplicationSupportDirectory();
+  return databaseFactoryIo.openDatabase('${dir.path}/knightly.db');
+});
 
-  return SembastGameRepository(open());
+/// Local game storage.
+final gameRepositoryProvider = Provider<GameRepository>(
+  (ref) => SembastGameRepository(ref.watch(databaseProvider)),
+);
+
+/// Lesson completion and stars.
+final lessonProgressRepositoryProvider = Provider<LessonProgressRepository>(
+  (ref) => SembastLessonProgressRepository(ref.watch(databaseProvider)),
+);
+
+/// Lesson id → best result; refreshes when progress changes.
+final lessonProgressProvider = StreamProvider<Map<String, LessonResult>>((
+  ref,
+) async* {
+  final repo = ref.watch(lessonProgressRepositoryProvider);
+  yield await repo.all();
+  await for (final _ in repo.changes) {
+    yield await repo.all();
+  }
+});
+
+/// The next lesson to take, in learning order.
+final nextLessonProvider = Provider<Lesson?>((ref) {
+  final done = ref.watch(lessonProgressProvider).value ?? const {};
+  return LessonCatalog.firstIncomplete(done.keys.toSet());
 });
 
 /// All saved games, newest first; refreshes when games change.

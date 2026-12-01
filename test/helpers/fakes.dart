@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:knightly/chess/chess.dart';
 import 'package:knightly/data/game_repository.dart';
+import 'package:knightly/data/lesson_progress.dart';
 import 'package:knightly/data/providers.dart';
 import 'package:knightly/features/game/game_controller.dart';
+import 'package:knightly/features/learn/lesson_controller.dart';
 import 'package:sembast/sembast_memory.dart';
 
 /// A deterministic engine: plays a scripted move if given, otherwise the first
@@ -68,14 +70,15 @@ List<Override> testOverrides({
   required FakeEngine engine,
   GameRepository? repository,
 }) {
-  final repo =
-      repository ??
-      SembastGameRepository(
-        newDatabaseFactoryMemory().openDatabase('knightly-test.db'),
-      );
+  final db = newDatabaseFactoryMemory().openDatabase('knightly-test.db');
+  final repo = repository ?? SembastGameRepository(db);
   return [
     chessEngineProvider.overrideWithValue(engine),
     gameRepositoryProvider.overrideWithValue(repo),
+    lessonProgressRepositoryProvider.overrideWithValue(
+      SembastLessonProgressRepository(db),
+    ),
     botPacingProvider.overrideWithValue(Duration.zero),
+    lessonReplyDelayProvider.overrideWithValue(Duration.zero),
   ];
 }

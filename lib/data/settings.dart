@@ -103,6 +103,7 @@ class BoardSettingsController extends Notifier<BoardSettings> {
 
   void setPieceSet(PieceSet pieces) {
     state = state.copyWith(pieceSet: pieces);
+    unawaited(PieceSets.precache(pieces));
     unawaited(_store.setString(_kPieces, pieces.id));
   }
 

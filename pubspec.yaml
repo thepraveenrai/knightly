@@ -12,6 +12,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_riverpod: ^3.5.0
+  flutter_svg: ^2.5.1
   go_router: ^18.1.5
   google_fonts: ^9.0.0
   material_ui: ^1.1.0
@@ -32,6 +33,12 @@ flutter:
     - assets/brand/
     - assets/google_fonts/
     - assets/licenses/
+    - assets/pieces/chessnut/
+    - assets/pieces/fantasy/
+    - assets/pieces/spatial/
+    - assets/pieces/celtic/
+    - assets/pieces/papercut/
+    - assets/pieces/firi/
 
 flutter_launcher_icons:
   android: true

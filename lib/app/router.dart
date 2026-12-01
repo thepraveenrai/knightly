@@ -7,12 +7,14 @@ import '../features/game/game_controller.dart';
 import '../features/game/game_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/learn/learn_screen.dart';
+import '../features/learn/lesson_screen.dart';
 import '../features/play/computer_setup_screen.dart';
 import '../features/play/play_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/puzzles/puzzles_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/shell/app_shell.dart';
+import '../learn/lesson_catalog.dart';
 
 /// Route paths, so features never hard-code strings.
 abstract final class Routes {
@@ -23,6 +25,8 @@ abstract final class Routes {
   static const puzzles = '/puzzles';
   static const profile = '/profile';
   static const settings = '/settings';
+
+  static String lesson(String id) => '/lesson/$id';
 
   /// Full-screen game routes sit above the tab shell.
   static const localGame = '/game/local';
@@ -69,6 +73,22 @@ GoRouter createRouter() => GoRouter(
         _branch(Routes.puzzles, const PuzzlesScreen()),
         _branch(Routes.profile, const ProfileScreen()),
       ],
+    ),
+    GoRoute(
+      path: '/lesson/:id',
+      parentNavigatorKey: _rootKey,
+      builder: (context, state) {
+        final id = state.pathParameters['id']!;
+        if (LessonCatalog.lesson(id) == null) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: const Center(
+              child: Text('This lesson is no longer available.'),
+            ),
+          );
+        }
+        return LessonScreen(lessonId: id);
+      },
     ),
     GoRoute(
       path: Routes.settings,

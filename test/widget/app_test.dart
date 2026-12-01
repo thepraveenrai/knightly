@@ -65,7 +65,7 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.text('Learn').last);
     await tester.pumpAndSettle();
-    expect(find.text('Interactive lessons'), findsOneWidget);
+    expect(find.text('UP NEXT'), findsOneWidget);
 
     await tester.tap(find.text('Puzzles').last);
     await tester.pumpAndSettle();
@@ -154,18 +154,18 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('board-emerald')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const ValueKey('pieces-gilded')));
-    await tester.tap(find.byKey(const ValueKey('pieces-gilded')));
+    await tester.ensureVisible(find.byKey(const ValueKey('pieces-fantasy')));
+    await tester.tap(find.byKey(const ValueKey('pieces-fantasy')));
     await tester.pumpAndSettle();
     final s = ProviderScope.containerOf(
-      tester.element(find.byKey(const ValueKey('pieces-gilded'))),
+      tester.element(find.byKey(const ValueKey('pieces-fantasy'))),
     ).read(boardSettingsProvider);
     expect(s.boardTheme.id, 'emerald');
-    expect(s.pieceSet.id, 'gilded');
+    expect(s.pieceSet.id, 'fantasy');
 
     // The preview board at the top reflects the choice.
     await tester.scrollUntilVisible(
-      find.text('Emerald · Gilded pieces'),
+      find.text('Emerald · Fantasy pieces'),
       -200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -176,7 +176,7 @@ void main() {
       ),
     );
     expect(board.theme.id, 'emerald');
-    expect(board.pieceSet.id, 'gilded');
+    expect(board.pieceSet.id, 'fantasy');
   });
 
   testWidgets('large system text: every tab lays out without overflow', (
@@ -196,6 +196,46 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('start-computer-game')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Learn: complete the Rook lesson and earn stars', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Learn').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('lesson-row-pieces-rook')));
+    await tester.pumpAndSettle();
+
+    Offset at(String name) {
+      final rect = tester.getRect(find.byKey(const ValueKey('lesson-board')));
+      final s = rect.width / 8;
+      final sq = Square.fromName(name);
+      return rect.topLeft + Offset((sq.file + .5) * s, (7 - sq.rank + .5) * s);
+    }
+
+    Future<void> next() async {
+      await tester.tap(find.byKey(const ValueKey('lesson-continue')));
+      await tester.pumpAndSettle();
+    }
+
+    await next(); // explanation
+    for (final sq in ['d5', 'd6', 'd7', 'd8', 'c4']) {
+      await tester.tapAt(at(sq));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    await next(); // quiz solved
+    await tester.tapAt(at('d4'));
+    await tester.pump();
+    await tester.tapAt(at('d6'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Rooks capture'), findsOneWidget);
+    await next(); // capture solved
+    await next(); // last explanation → Finish
+    expect(find.text('Lesson complete'.toUpperCase()), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('lesson-done')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 15 lessons'), findsOneWidget);
   });
 
   testWidgets('board renders a read-only position', (tester) async {

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
+import 'chessboard/piece_set.dart';
 import 'data/settings.dart';
 
 Future<void> main() async {
@@ -21,6 +22,9 @@ Future<void> main() async {
       );
       yield LicenseEntryWithLineBreaks([family], text);
     }
+    yield LicenseEntryWithLineBreaks([
+      'Chess pieces',
+    ], await rootBundle.loadString('assets/licenses/PIECES.txt'));
   });
 
   SystemChrome.setSystemUIOverlayStyle(
@@ -32,6 +36,8 @@ Future<void> main() async {
   );
 
   final prefs = await SharedPreferences.getInstance();
+  // Warm the chosen piece artwork so the first board appears fully drawn.
+  await PieceSets.precache(PieceSets.byId(prefs.getString('board.pieces')));
   runApp(
     ProviderScope(
       overrides: [

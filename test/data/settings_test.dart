@@ -20,7 +20,7 @@ void main() {
 
     c.read(boardSettingsProvider.notifier)
       ..setBoardTheme(BoardTheme.midnight)
-      ..setPieceSet(PieceSets.gilded)
+      ..setPieceSet(PieceSets.fantasy)
       ..setShowCoordinates(false)
       ..setShowLegalMoves(false);
 
@@ -31,7 +31,7 @@ void main() {
     addTearDown(c.dispose);
     s = c.read(boardSettingsProvider);
     expect(s.boardTheme.id, 'midnight');
-    expect(s.pieceSet.id, 'gilded');
+    expect(s.pieceSet.id, 'fantasy');
     expect(s.showCoordinates, isFalse);
     expect(s.showLegalMoves, isFalse);
   });

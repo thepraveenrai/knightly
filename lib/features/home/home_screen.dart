@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +10,8 @@ import '../../core/theme/knightly_colors.dart';
 import '../../core/theme/knightly_spacing.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/knightly_card.dart';
+import '../../data/providers.dart';
+import '../../learn/lesson_catalog.dart';
 import 'chess_tips.dart';
 import 'continue_game_card.dart';
 
@@ -49,7 +52,7 @@ class HomeScreen extends StatelessWidget {
           actionLabel: 'All courses',
           onAction: () => context.go(Routes.learn),
         ),
-        _ContinueLearningCard(onTap: () => context.go(Routes.learn)),
+        const _ContinueLearningCard(),
       ],
     );
   }
@@ -224,16 +227,24 @@ class _TipCard extends StatelessWidget {
   }
 }
 
-class _ContinueLearningCard extends StatelessWidget {
-  const _ContinueLearningCard({required this.onTap});
-
-  final VoidCallback onTap;
+class _ContinueLearningCard extends ConsumerWidget {
+  const _ContinueLearningCard();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
+    final next = ref.watch(nextLessonProvider);
+    final progress = ref.watch(lessonProgressProvider).value ?? const {};
+    final course = next == null ? null : LessonCatalog.courseOf(next.id);
+    final done = course == null
+        ? 0
+        : course.lessons.where((l) => progress.containsKey(l.id)).length;
+
     return KnightlyCard(
-      onTap: onTap,
+      key: const ValueKey('continue-learning'),
+      onTap: () => next == null
+          ? context.go(Routes.learn)
+          : context.push(Routes.lesson(next.id)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -245,20 +256,35 @@ class _ContinueLearningCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('The Pieces & How They Move', style: text.titleMedium),
+                    Text(
+                      next?.title ?? 'All lessons complete',
+                      style: text.titleMedium,
+                    ),
                     const SizedBox(height: 2),
-                    Text('Beginner · 6 lessons', style: text.bodySmall),
+                    Text(
+                      course == null
+                          ? 'Replay any lesson to earn 3 stars.'
+                          : '${course.title} · lesson ${done + 1} of '
+                                '${course.lessons.length}',
+                      style: text.bodySmall,
+                    ),
                   ],
                 ),
               ),
               const Icon(
-                Icons.chevron_right_rounded,
-                color: KnightlyColors.inkFaint,
+                Icons.play_circle_fill_rounded,
+                color: KnightlyColors.gold,
+                size: 30,
               ),
             ],
           ),
-          const SizedBox(height: Space.md),
-          const KnightlyProgressBar(value: 0),
+          if (course != null) ...[
+            const SizedBox(height: Space.md),
+            KnightlyProgressBar(
+              value: done / course.lessons.length,
+              color: KnightlyColors.success,
+            ),
+          ],
         ],
       ),
     );

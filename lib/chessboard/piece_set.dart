@@ -1,4 +1,5 @@
 import 'package:dartchess/dartchess.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// System fonts known to contain the Unicode chess glyphs (U+2654–265F).
@@ -141,49 +142,116 @@ class GlyphPieceSet implements PieceSet {
   }
 }
 
+/// Pieces drawn from bundled SVG artwork (`assets/pieces/<folder>/wK.svg` …).
+class SvgPieceSet implements PieceSet {
+  const SvgPieceSet({
+    required this.id,
+    required this.name,
+    required this.folder,
+    this.scale = 0.92,
+  });
+
+  @override
+  final String id;
+  @override
+  final String name;
+  final String folder;
+
+  /// Fraction of the square the artwork fills.
+  final double scale;
+
+  static String _code(Piece p) =>
+      '${p.color == Side.white ? 'w' : 'b'}${p.role.uppercaseLetter}';
+
+  String assetFor(Piece piece) => 'assets/pieces/$folder/${_code(piece)}.svg';
+
+  Iterable<String> get assets => [
+    for (final side in Side.values)
+      for (final role in Role.values) assetFor(Piece(color: side, role: role)),
+  ];
+
+  @override
+  Widget build(Piece piece, double squareSize) {
+    final size = squareSize * scale;
+    return SizedBox.square(
+      dimension: squareSize,
+      child: Center(
+        child: SvgPicture.asset(
+          assetFor(piece),
+          width: size,
+          height: size,
+          // Keep the previous frame while loading to avoid flicker.
+          placeholderBuilder: (_) => SizedBox.square(dimension: size),
+        ),
+      ),
+    );
+  }
+
+  /// Loads and caches all 12 pieces so boards render without a blank frame.
+  Future<void> precache() => Future.wait([
+    for (final a in assets)
+      svg.cache.putIfAbsent(
+        SvgAssetLoader(a).cacheKey(null),
+        () => SvgAssetLoader(a).loadBytes(null),
+      ),
+  ]);
+}
+
 /// The piece styles offered in Settings.
 abstract final class PieceSets {
-  /// Ivory and deep navy — the Knightly signature.
+  /// Knightly's own set: ivory and deep navy.
   static const classic = GlyphPieceSet();
 
-  /// Burnished gold against navy with a gilded edge.
-  static const gilded = GlyphPieceSet(
-    id: 'gilded',
-    name: 'Gilded',
-    whiteFill: Color(0xFFEBD49C),
-    whiteLine: Color(0xFF4A3615),
-    blackFill: Color(0xFF172638),
-    blackLine: Color(0xFFC8A96B),
-    blackEdge: 0.022,
+  static const chessnut = SvgPieceSet(
+    id: 'chessnut',
+    name: 'Chessnut',
+    folder: 'chessnut',
   );
-
-  /// Bright white and graphite, crisp like polished stone.
-  static const marble = GlyphPieceSet(
-    id: 'marble',
-    name: 'Marble',
-    whiteFill: Color(0xFFFFFFFF),
-    whiteLine: Color(0xFF3F4A57),
-    blackFill: Color(0xFF3B4250),
-    blackLine: Color(0xFFE6E8EC),
-    blackEdge: 0.016,
+  static const fantasy = SvgPieceSet(
+    id: 'fantasy',
+    name: 'Fantasy',
+    folder: 'fantasy',
   );
-
-  /// Flat and shadowless, with soft slate pieces — calm for long sessions.
-  static const minimal = GlyphPieceSet(
-    id: 'minimal',
-    name: 'Minimal',
-    whiteFill: Color(0xFFF7F3EA),
-    whiteLine: Color(0xFF536477),
-    blackFill: Color(0xFF536477),
-    blackLine: Color(0xFF536477),
-    blackEdge: 0.004,
-    shadow: false,
+  static const spatial = SvgPieceSet(
+    id: 'spatial',
+    name: 'Spatial',
+    folder: 'spatial',
   );
+  static const celtic = SvgPieceSet(
+    id: 'celtic',
+    name: 'Celtic',
+    folder: 'celtic',
+  );
+  static const papercut = SvgPieceSet(
+    id: 'papercut',
+    name: 'Papercut',
+    folder: 'papercut',
+  );
+  static const firi = SvgPieceSet(id: 'firi', name: 'Firi', folder: 'firi');
 
-  static const all = <PieceSet>[classic, gilded, marble, minimal];
+  static const all = <PieceSet>[
+    classic,
+    chessnut,
+    fantasy,
+    spatial,
+    celtic,
+    papercut,
+    firi,
+  ];
 
   static PieceSet byId(String? id) =>
       all.firstWhere((p) => p.id == id, orElse: () => classic);
+
+  /// Warms the SVG cache for [set] (no-op for glyph sets).
+  static Future<void> precache(PieceSet set) async {
+    if (set is SvgPieceSet) {
+      try {
+        await set.precache();
+      } catch (_) {
+        // Rendering falls back to loading on demand.
+      }
+    }
+  }
 }
 
 /// A classic Staunton-style pawn drawn with vector paths, sized to sit with
