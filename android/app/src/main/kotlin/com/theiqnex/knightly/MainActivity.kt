@@ -1,4 +1,4 @@
-package app.knightly.knightly
+package com.theiqnex.knightly
 
 import io.flutter.embedding.android.FlutterActivity
 
