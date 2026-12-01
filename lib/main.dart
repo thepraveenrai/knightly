@@ -9,6 +9,7 @@ import 'app/app.dart';
 import 'chessboard/piece_colors.dart';
 import 'chessboard/piece_set.dart';
 import 'data/settings.dart';
+import 'puzzles/puzzle_pack.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +27,9 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks([
       'Chess pieces',
     ], await rootBundle.loadString('assets/licenses/PIECES.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'Puzzles',
+    ], await rootBundle.loadString('assets/licenses/PUZZLES.txt'));
   });
 
   SystemChrome.setSystemUIOverlayStyle(
@@ -35,6 +39,15 @@ Future<void> main() async {
       statusBarBrightness: Brightness.light,
     ),
   );
+
+  // ~4,000 puzzles from the lichess database (CC0), bundled for offline use.
+  try {
+    PuzzlePack.loadBundled(
+      await rootBundle.loadString('assets/puzzles/lichess_pack.tsv'),
+    );
+  } on Object {
+    // The curated puzzles remain available.
+  }
 
   final prefs = await SharedPreferences.getInstance();
   // Warm the chosen piece artwork so the first board appears fully drawn.

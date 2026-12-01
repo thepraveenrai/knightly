@@ -1,0 +1,8 @@
+Puzzles
+
+Knightly bundles a curated selection of puzzles from the lichess.org puzzle
+database (https://database.lichess.org/#puzzles), released under the
+Creative Commons CC0 public-domain dedication. Thank you to lichess.org and
+its players, whose games and solving data produced these puzzles.
+
+The "Knightly" starter puzzles are original.

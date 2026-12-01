@@ -27,6 +27,11 @@ class PuzzlesScreen extends ConsumerWidget {
     PuzzleTheme.fork: Icons.call_split_rounded,
     PuzzleTheme.pinSkewer: Icons.push_pin_outlined,
     PuzzleTheme.discovered: Icons.flash_on_outlined,
+    PuzzleTheme.mateIn3: Icons.emoji_flags_outlined,
+    PuzzleTheme.sacrifice: Icons.volunteer_activism_outlined,
+    PuzzleTheme.promotion: Icons.upgrade_rounded,
+    PuzzleTheme.hangingPiece: Icons.back_hand_outlined,
+    PuzzleTheme.endgame: Icons.hourglass_bottom_rounded,
   };
 
   @override
@@ -110,7 +115,7 @@ class PuzzlesScreen extends ConsumerWidget {
         const SizedBox(height: Space.md),
         Center(
           child: Text(
-            '${PuzzlePack.all.length} hand-checked puzzles · more coming soon',
+            '${PuzzlePack.all.length} puzzles · includes the lichess puzzle database (CC0)',
             style: text.bodySmall,
           ),
         ),

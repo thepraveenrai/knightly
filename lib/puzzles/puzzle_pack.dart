@@ -1,10 +1,13 @@
+import 'dart:convert';
+
 import 'puzzle.dart';
 
 /// Knightly's curated starter pack. Every puzzle is verified by tests: moves
 /// are legal, mates are forced in exactly the stated number of moves, and
 /// tactics win material.
 abstract final class PuzzlePack {
-  static const all = <Puzzle>[
+  /// Knightly's own hand-checked starter puzzles.
+  static const curated = <Puzzle>[
     // ---------------------------------------------------------------- Mate in 1
     Puzzle(
       id: 'm1-back-rank',
@@ -190,17 +193,52 @@ abstract final class PuzzlePack {
     ),
   ];
 
-  static Puzzle? byId(String id) {
-    for (final p in all) {
-      if (p.id == id) return p;
+  /// Every puzzle: [curated] plus the bundled lichess pack once loaded.
+  static List<Puzzle> all = curated;
+
+  static Map<String, Puzzle> _byId = {for (final p in curated) p.id: p};
+  static Map<PuzzleTheme, List<Puzzle>> _byTheme = _group(curated);
+
+  static Map<PuzzleTheme, List<Puzzle>> _group(List<Puzzle> puzzles) {
+    final map = <PuzzleTheme, List<Puzzle>>{};
+    for (final p in puzzles) {
+      (map[p.theme] ??= []).add(p);
     }
-    return null;
+    return map;
   }
 
-  static List<Puzzle> ofTheme(PuzzleTheme theme) => [
-    for (final p in all)
-      if (p.theme == theme) p,
-  ];
+  /// Adds the bundled pack (`assets/puzzles/lichess_pack.tsv`): one puzzle
+  /// per line — id, FEN, UCI moves, rating, theme, mate-in (may be empty).
+  /// Malformed lines are skipped. Returns how many were added.
+  static int loadBundled(String tsv) {
+    final themes = {for (final t in PuzzleTheme.values) t.name: t};
+    final loaded = <Puzzle>[];
+    for (final line in const LineSplitter().convert(tsv)) {
+      final f = line.split('\t');
+      if (f.length < 5) continue;
+      final theme = themes[f[4]];
+      final rating = int.tryParse(f[3]);
+      if (theme == null || rating == null || f[2].isEmpty) continue;
+      loaded.add(
+        Puzzle(
+          id: f[0],
+          fen: f[1],
+          moves: f[2].split(' '),
+          theme: theme,
+          rating: rating,
+          mateIn: f.length > 5 ? int.tryParse(f[5]) : null,
+        ),
+      );
+    }
+    all = [...curated, ...loaded];
+    _byId = {for (final p in all) p.id: p};
+    _byTheme = _group(all);
+    return loaded.length;
+  }
+
+  static Puzzle? byId(String id) => _byId[id];
+
+  static List<Puzzle> ofTheme(PuzzleTheme theme) => _byTheme[theme] ?? const [];
 
   /// Today's puzzle: stable for the whole calendar day.
   static Puzzle daily(DateTime day) {
@@ -209,8 +247,20 @@ abstract final class PuzzlePack {
       day.month,
       day.day,
     ).difference(DateTime.utc(2026)).inDays;
-    // A stride coprime with the pack size walks every puzzle before repeating.
-    return all[(days * 7) % all.length];
+    // A stride coprime with the pack size walks every puzzle before
+    // repeating (years of distinct daily puzzles).
+    var stride = 7919;
+    while (_gcd(stride, all.length) != 1) {
+      stride++;
+    }
+    return all[(days * stride) % all.length];
+  }
+
+  static int _gcd(int a, int b) {
+    while (b != 0) {
+      (a, b) = (b, a % b);
+    }
+    return a;
   }
 
   /// Next puzzle to offer: unseen first, closest to the player's rating;

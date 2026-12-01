@@ -4,9 +4,14 @@ library;
 enum PuzzleTheme {
   mateIn1('Mate in 1', 'Find the finishing blow'),
   mateIn2('Mate in 2', 'Plan two moves ahead'),
+  mateIn3('Mate in 3', 'Long forcing lines'),
   fork('Forks', 'Attack two pieces at once'),
   pinSkewer('Pins & Skewers', 'Exploit pieces on a line'),
-  discovered('Discovered Attacks', 'Unleash a hidden attacker');
+  discovered('Discovered Attacks', 'Unleash a hidden attacker'),
+  sacrifice('Sacrifices', 'Give material, win more'),
+  promotion('Promotion', 'Queen your pawns'),
+  hangingPiece('Hanging Pieces', 'Punish loose pieces'),
+  endgame('Endgames', 'Precise technique');
 
   const PuzzleTheme(this.title, this.subtitle);
   final String title;
@@ -50,6 +55,10 @@ final class Puzzle {
       PuzzleTheme.fork => 'Find the fork and win material.',
       PuzzleTheme.pinSkewer => 'Exploit the line and win material.',
       PuzzleTheme.discovered => 'Uncover an attack and win material.',
+      PuzzleTheme.sacrifice => 'Find the sacrifice that wins.',
+      PuzzleTheme.promotion => 'Push through and promote.',
+      PuzzleTheme.hangingPiece => 'Something is undefended. Win it.',
+      PuzzleTheme.endgame => 'Find the precise endgame move.',
       _ => 'Find the best move.',
     },
   };

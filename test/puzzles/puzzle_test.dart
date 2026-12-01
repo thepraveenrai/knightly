@@ -33,7 +33,14 @@ void main() {
   test('ids are unique and every theme has puzzles', () {
     final ids = PuzzlePack.all.map((p) => p.id).toList();
     expect(ids.toSet(), hasLength(ids.length));
-    for (final t in PuzzleTheme.values) {
+    // New themes are filled by the bundled pack (see bundled_pack_test).
+    for (final t in [
+      PuzzleTheme.mateIn1,
+      PuzzleTheme.mateIn2,
+      PuzzleTheme.fork,
+      PuzzleTheme.pinSkewer,
+      PuzzleTheme.discovered,
+    ]) {
       expect(PuzzlePack.ofTheme(t), isNotEmpty, reason: t.name);
     }
   });

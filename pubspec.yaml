@@ -26,6 +26,7 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
+  archive: ^4.7.1
 
 flutter:
   uses-material-design: true
@@ -33,6 +34,7 @@ flutter:
     - assets/brand/
     - assets/google_fonts/
     - assets/licenses/
+    - assets/puzzles/
     - assets/pieces/knightly/
     - assets/pieces/chessnut/
     - assets/pieces/fantasy/

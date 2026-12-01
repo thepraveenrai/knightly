@@ -126,7 +126,8 @@ final class PuzzleSession {
         movesLeft > 1 &&
         MateSolver.defenderLoses(next.position, movesLeft - 1);
 
-    if (!scripted && !(mateIn != null && mates) && !altMate) {
+    // Checkmate always solves a puzzle (the lichess convention).
+    if (!scripted && !mates && !altMate) {
       return _copy(feedback: PuzzleFeedback.wrong, mistakes: mistakes + 1);
     }
 
