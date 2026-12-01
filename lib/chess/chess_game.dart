@@ -1,0 +1,292 @@
+import 'package:dartchess/dartchess.dart';
+
+import 'game_status.dart';
+import 'move_record.dart';
+
+/// An immutable chess game: a starting position plus the moves played from it.
+///
+/// This is Knightly's single source of truth for rules. It wraps `dartchess`
+/// so that the rest of the app never touches the rules library directly —
+/// swapping or extending the rules engine only changes this file.
+///
+/// Every mutation returns a new [ChessGame], which makes undo, game review and
+/// analysis trivial: they are just different slices of [moves].
+final class ChessGame {
+  ChessGame._(this.initial, List<MoveRecord> moves, {this.resignedBy})
+    : moves = List.unmodifiable(moves);
+
+  /// A new game from the standard starting position.
+  factory ChessGame.standard() => ChessGame._(Chess.initial, const []);
+
+  /// A new game from an arbitrary FEN (used by lessons and puzzles).
+  ///
+  /// Throws a [FormatException] if [fen] is malformed or illegal.
+  factory ChessGame.fromFen(String fen) {
+    try {
+      return ChessGame._(Chess.fromSetup(Setup.parseFen(fen)), const []);
+    } on FenException catch (e) {
+      throw FormatException('Invalid FEN: ${e.cause.name}', fen);
+    } on PositionSetupException catch (e) {
+      throw FormatException('Illegal position: ${e.cause.name}', fen);
+    }
+  }
+
+  /// Position the game started from.
+  final Position initial;
+
+  /// Moves played so far, oldest first.
+  final List<MoveRecord> moves;
+
+  /// Set when a player resigned.
+  final Side? resignedBy;
+
+  /// The current position.
+  Position get position => moves.isEmpty ? initial : moves.last.after;
+
+  Side get turn => position.turn;
+  String get fen => position.fen;
+  MoveRecord? get lastMove => moves.isEmpty ? null : moves.last;
+  bool get canUndo => moves.isNotEmpty;
+  bool get isCheck => position.isCheck;
+
+  Piece? pieceAt(Square square) => position.board.pieceAt(square);
+
+  /// Square of the king that is currently in check, if any.
+  Square? get checkedKingSquare =>
+      position.isCheck ? position.board.kingOf(position.turn) : null;
+
+  // ---------------------------------------------------------------------------
+  // Legal moves
+  // ---------------------------------------------------------------------------
+
+  /// Legal destinations for every movable piece of the side to move.
+  ///
+  /// Castling is expressed the way humans play it — the king moves two squares
+  /// (e.g. e1 → g1) — rather than the internal king-takes-rook encoding.
+  late final Map<Square, Set<Square>> legalMoves = _computeLegalMoves();
+
+  Map<Square, Set<Square>> _computeLegalMoves() {
+    if (status.isOver) return const {};
+    final pos = position;
+    final result = <Square, Set<Square>>{};
+    makeLegalMoves(pos).forEach((from, dests) {
+      // Drop the king-onto-own-rook castling encoding; keep g1/c1 style.
+      final humanDests = {
+        for (final to in dests)
+          if (pos.board.pieceAt(to)?.color != pos.turn) to,
+      };
+      if (humanDests.isNotEmpty) result[from] = humanDests;
+    });
+    return Map.unmodifiable(result);
+  }
+
+  Set<Square> legalDestinationsFrom(Square from) =>
+      legalMoves[from] ?? const {};
+
+  bool isLegal(Square from, Square to) =>
+      legalDestinationsFrom(from).contains(to);
+
+  /// Whether moving [from] → [to] would be a pawn promotion (so the UI must
+  /// ask which piece to promote to).
+  bool isPromotion(Square from, Square to) {
+    final piece = pieceAt(from);
+    if (piece == null || piece.role != Role.pawn) return false;
+    return to.rank == Rank.first || to.rank == Rank.eighth;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Playing moves
+  // ---------------------------------------------------------------------------
+
+  /// Plays [from] → [to]. Returns `null` if the move is illegal or the game is
+  /// already over. [promotion] defaults to a queen when required.
+  ChessGame? play(Square from, Square to, {Role? promotion}) {
+    if (!isLegal(from, to)) return null;
+
+    final pos = position;
+    final piece = pos.board.pieceAt(from)!;
+    final needsPromotion = isPromotion(from, to);
+    final promo = needsPromotion ? (promotion ?? Role.queen) : null;
+    if (promo == Role.pawn || promo == Role.king) return null;
+
+    final move = pos.normalizeMove(
+      NormalMove(from: from, to: to, promotion: promo),
+    ) as NormalMove;
+
+    final CastlingSide? castling = _castlingSide(piece, from, move.to);
+    final target = pos.board.pieceAt(to);
+    final isEnPassant =
+        piece.role == Role.pawn && from.file != to.file && target == null;
+
+    final Piece? captured = switch ((castling, isEnPassant)) {
+      (CastlingSide _, _) => null,
+      (_, true) => Piece(color: piece.color.opposite, role: Role.pawn),
+      _ => target,
+    };
+
+    final (after, san) = pos.makeSan(move);
+
+    return ChessGame._(initial, [
+      ...moves,
+      MoveRecord(
+        from: from,
+        to: to,
+        san: san,
+        piece: piece,
+        captured: captured,
+        promotion: promo,
+        castling: castling,
+        isEnPassant: isEnPassant,
+        before: pos,
+        after: after,
+      ),
+    ]);
+  }
+
+  /// Plays a move given in SAN (e.g. `Nf3`, `O-O`, `exd8=Q+`).
+  /// Returns `null` if it can't be parsed or is illegal.
+  ChessGame? playSan(String san) {
+    final move = position.parseSan(san);
+    if (move is! NormalMove) return null;
+    final piece = pieceAt(move.from);
+    var to = move.to;
+    // Translate king-takes-rook castling back to the king's destination.
+    if (piece?.role == Role.king && pieceAt(to)?.color == piece?.color) {
+      final kingside = to.file > move.from.file;
+      to = Square.fromCoords(kingside ? File.g : File.c, move.from.rank);
+    }
+    return play(move.from, to, promotion: move.promotion);
+  }
+
+  /// Plays a sequence of SAN moves; throws if any is illegal (handy for tests,
+  /// lessons and opening books).
+  ChessGame playSanLine(Iterable<String> sans) {
+    var game = this;
+    for (final san in sans) {
+      final next = game.playSan(san);
+      if (next == null) {
+        throw ArgumentError.value(san, 'san', 'Illegal move in ${game.fen}');
+      }
+      game = next;
+    }
+    return game;
+  }
+
+  /// Takes back the last move. Returns this game unchanged if there is none.
+  ChessGame undo() {
+    if (resignedBy != null) return ChessGame._(initial, moves);
+    if (moves.isEmpty) return this;
+    return ChessGame._(initial, moves.sublist(0, moves.length - 1));
+  }
+
+  /// The game as it was after [ply] half-moves (0 = starting position).
+  ChessGame truncate(int ply) =>
+      ChessGame._(initial, moves.sublist(0, ply.clamp(0, moves.length)));
+
+  ChessGame resign(Side side) {
+    if (status.isOver) return this;
+    return ChessGame._(initial, moves, resignedBy: side);
+  }
+
+  CastlingSide? _castlingSide(Piece piece, Square from, Square normalizedTo) {
+    if (piece.role != Role.king) return null;
+    final rook = position.board.pieceAt(normalizedTo);
+    if (rook == null || rook.color != piece.color || rook.role != Role.rook) {
+      return null;
+    }
+    return normalizedTo.file > from.file
+        ? CastlingSide.king
+        : CastlingSide.queen;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Game status
+  // ---------------------------------------------------------------------------
+
+  late final GameStatus status = _computeStatus();
+
+  GameStatus _computeStatus() {
+    if (resignedBy != null) {
+      return GameStatus.ended(
+        GameEndReason.resignation,
+        winner: resignedBy!.opposite,
+      );
+    }
+    final pos = position;
+    if (pos.isCheckmate) {
+      return GameStatus.ended(
+        GameEndReason.checkmate,
+        winner: pos.turn.opposite,
+      );
+    }
+    if (pos.isStalemate) return const GameStatus.ended(GameEndReason.stalemate);
+    if (pos.isInsufficientMaterial) {
+      return const GameStatus.ended(GameEndReason.insufficientMaterial);
+    }
+    if (_isThreefoldRepetition()) {
+      return const GameStatus.ended(GameEndReason.threefoldRepetition);
+    }
+    if (pos.halfmoves >= 100) {
+      return const GameStatus.ended(GameEndReason.fiftyMoveRule);
+    }
+    return GameStatus.ongoing;
+  }
+
+  bool _isThreefoldRepetition() {
+    if (moves.length < 8) return false;
+    final current = _repetitionKey(position);
+    var count = _repetitionKey(initial) == current ? 1 : 0;
+    for (final m in moves) {
+      if (_repetitionKey(m.after) == current) count++;
+    }
+    return count >= 3;
+  }
+
+  /// Positions are "the same" for repetition when piece placement, side to
+  /// move, castling rights and en-passant square all match.
+  static String _repetitionKey(Position p) =>
+      p.fen.split(' ').take(4).join(' ');
+
+  // ---------------------------------------------------------------------------
+  // Material
+  // ---------------------------------------------------------------------------
+
+  static const pieceValues = {
+    Role.pawn: 1,
+    Role.knight: 3,
+    Role.bishop: 3,
+    Role.rook: 5,
+    Role.queen: 9,
+    Role.king: 0,
+  };
+
+  /// Pieces captured *by* [side], in the order they were taken.
+  List<Piece> capturedBy(Side side) => [
+    for (final m in moves)
+      if (m.side == side && m.captured != null) m.captured!,
+  ];
+
+  /// Material balance from White's point of view (positive = White ahead).
+  int get materialBalance {
+    var total = 0;
+    for (final (_, piece) in position.board.pieces) {
+      final v = pieceValues[piece.role]!;
+      total += piece.color == Side.white ? v : -v;
+    }
+    return total;
+  }
+
+  /// Moves formatted for display: `["1. e4 e5", "2. Nf3 Nc6", ...]`.
+  String get sanLine {
+    final buf = StringBuffer();
+    for (final m in moves) {
+      if (m.side == Side.white) {
+        buf.write('${m.moveNumber}. ');
+      } else if (identical(m, moves.first)) {
+        buf.write('${m.moveNumber}... ');
+      }
+      buf.write('${m.san} ');
+    }
+    return buf.toString().trim();
+  }
+}

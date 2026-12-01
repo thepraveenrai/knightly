@@ -1,0 +1,170 @@
+# Knightly — Architecture & Roadmap
+
+> *Every Move Makes You Better.*
+
+This document is the living technical plan for Knightly. It records the decisions
+made so far, why they were made, and what each milestone must deliver before the
+next one starts.
+
+---
+
+## 1. Guiding principles
+
+1. **Completely offline.** Every feature — playing, learning, puzzles, analysis —
+   runs on the device. There is no backend and no network dependency at runtime.
+2. **The chess core knows nothing about Flutter.** Rules, engines and game state
+   are plain Dart, unit-tested without a widget tree.
+3. **Feature-first UI.** Each tab is a self-contained feature folder that depends
+   on `core/` and `chess/`, never on another feature's internals.
+4. **One reusable board.** Play, Learn, Puzzles and Analysis all render the same
+   `KnightlyBoard` widget; they differ only in the controller that drives it.
+5. **Teach the *why*.** Learning, hints and analysis are the differentiator, so
+   the domain layer models explanations as first-class data, not UI strings.
+
+---
+
+## 2. Technology choices
+
+| Concern | Choice | Why |
+|---|---|---|
+| App framework | **Flutter 3.50 / Dart 3.14** | Single codebase for iOS + Android, 120 Hz custom painting for the board. |
+| Material widgets | `material_ui` | Flutter's decoupled Material library (what `flutter create` now emits). |
+| State management | **Riverpod 3** (`flutter_riverpod`) | Compile-safe DI, easy to test controllers without widgets, scoped overrides for tests. |
+| Navigation | **go_router** with `StatefulShellRoute` | Five-tab shell that preserves each tab's stack; deep-linkable routes for lessons/puzzles later. |
+| Chess rules | **dartchess** (lichess) | Immutable `Position`, full legal move generation, SAN/FEN/PGN, outcome detection, battle-tested by lichess mobile. Wrapped behind our own `ChessGame` model so it can be swapped. |
+| AI engine (Phase 2) | **Full-strength Stockfish (NNUE) bundled natively via FFI** | Powers every bot level (strength-limited for beginners), hints and post-game analysis. Runs in an isolate, fully offline. |
+| Persistence | `shared_preferences` now → **drift (SQLite)** in Phase 2 | Prefs for settings; drift for game history, lesson progress, puzzle stats (relational, queryable, migratable). |
+| Typography | **Fraunces** display serif + **Inter** UI sans, bundled as assets | Shipped inside the app; runtime font fetching is disabled. |
+| Content | Lessons, puzzle packs and opening book shipped as bundled assets | Large offline puzzle database; no downloads after install. |
+| Backend | **None** | The app is fully offline by product decision. |
+
+### Product decisions (December 2026)
+
+- **Completely offline, premium-first.** Every premium feature ships in the app.
+  **App size is not a constraint:** favour quality (full NNUE network, large
+  puzzle packs, bundled fonts, high-resolution piece art, sound design) over a
+  small download.
+- **Stockfish is bundled.** Note that Stockfish is GPLv3: shipping it in the app
+  means Knightly's own source must be distributed under the GPL too. This is a
+  legal/distribution matter, separate from being offline. Confirm before the
+  first store release.
+- **Premium piece artwork.** Phase 1 draws pieces from Unicode glyphs behind
+  the `PieceSet` abstraction. A bespoke vector set matching the line-art knight
+  logo replaces it without touching board code.
+
+---
+
+## 3. Layered architecture
+
+```
+┌──────────────────────────────────────────────────────────┐
+│  features/  (screens, feature widgets)                   │  Flutter
+│      home · play · learn · puzzles · profile · game      │
+├──────────────────────────────────────────────────────────┤
+│  application  (Riverpod Notifiers / controllers)         │  Flutter-light
+│      GameController · (later) LessonController, ...      │
+├──────────────────────────────────────────────────────────┤
+│  chess/  domain — pure Dart                              │  No Flutter
+│      ChessGame · MoveRecord · GameStatus · (later)       │
+│      ChessEngine interface · Analysis · Puzzle · Lesson  │
+├──────────────────────────────────────────────────────────┤
+│  data/  (Phase 2+) repositories, drift DB, asset loaders │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **`ChessGame`** is an immutable value: the starting position, the list of
+  played moves (each with SAN, from/to, captured piece, resulting position) and a
+  cursor. Undo, review and analysis all fall out of that one model.
+- **Controllers** own a `ChessGame` plus UI-only state (selected square,
+  pending promotion, board orientation). They expose intent methods
+  (`tapSquare`, `move`, `undo`, `restart`, `flip`).
+- **`ChessEngine`** (Phase 2) is an interface (`Future<EngineMove> bestMove(fen,
+  level)`) with implementations per strength band, so a bot, a hint button and the
+  analysis screen all share one contract.
+
+---
+
+## 4. Folder structure
+
+```
+lib/
+├── main.dart                     # bootstraps ProviderScope + app
+├── app/
+│   ├── app.dart                  # MaterialApp.router, theme wiring
+│   └── router.dart               # go_router + 5-tab StatefulShellRoute
+├── core/
+│   ├── theme/                    # colors, typography, spacing, ThemeData, board theme
+│   └── widgets/                  # KnightlyCard, buttons, section headers, shell nav bar
+├── chess/                        # PURE DART domain (no Flutter imports)
+│   ├── chess.dart                # barrel export
+│   ├── chess_game.dart           # immutable game model + rules facade
+│   ├── move_record.dart
+│   └── game_status.dart
+├── chessboard/                   # reusable board UI
+│   ├── knightly_board.dart       # layout, input (tap + drag), animation
+│   ├── board_painter.dart        # squares, highlights, coordinates
+│   ├── piece_set.dart            # piece rendering abstraction
+│   └── promotion_dialog.dart
+└── features/
+    ├── shell/                    # bottom navigation scaffold
+    ├── home/
+    ├── play/                     # mode picker (vs AI, pass & play)
+    ├── game/                     # GameController + GameScreen
+    ├── learn/
+    ├── puzzles/
+    └── profile/
+
+test/
+├── chess/                        # rules: castling, en passant, promotion, mates, draws
+├── features/game/                # controller behaviour
+└── widget/                       # app boots, navigation, board interaction
+```
+
+---
+
+## 5. Milestones
+
+Each milestone ends with `flutter analyze` clean, all tests green, and a manual
+run on device/emulator.
+
+### Phase 1 — Foundation ← *current*
+- Project scaffold, lints, folder structure
+- Knightly design system: palette, typography, spacing, cards, buttons
+- Five-tab navigation shell; Home screen; tasteful placeholders for other tabs
+- `ChessGame` domain model over dartchess (all standard rules incl. castling,
+  en passant, promotion, check, checkmate, stalemate, insufficient material,
+  threefold repetition, fifty-move rule)
+- `KnightlyBoard`: tap-to-move and drag-to-move, legal-move hints, last-move and
+  check highlights, move animation, promotion picker, coordinates, flip
+- **Pass & Play** (offline two-player) fully playable with undo / restart / flip
+  and a move list
+- Tests: rules, controller, widget smoke tests
+
+### Phase 2 — Gameplay
+- `ChessEngine` interface; beginner Dart bot; Stockfish (pending licence decision)
+- Difficulty ladder (≈ 6 named bots, beginner → master) with personality copy
+- Play-vs-AI screen: colour choice, thinking indicator, hints, takebacks
+- Game persistence (drift): resume in-progress game, game history
+- Optional clocks; resign / draw offers; PGN export
+
+### Phase 3 — Learning
+- Lesson data format (JSON assets): steps with FEN, prompt, expected move(s),
+  explanation, arrows/highlights
+- `LessonController` driving the shared board ("Move the knight to f3")
+- Courses: Rules & Pieces → Tactics → Openings → Checkmate patterns → Strategy;
+  Beginner / Intermediate / Advanced paths with Duolingo-style progress
+- Puzzles: curated offline pack, daily puzzle, mate-in-1/2, themes, streaks,
+  accuracy, progressive rating
+
+### Phase 4 — Intelligence
+- Post-game analysis: engine evaluation per move, classification
+  (brilliant / good / inaccuracy / mistake / blunder / missed win)
+- Plain-language explanations ("this hangs your bishop", "allows Qxf7#")
+- Evaluation graph, key-moment navigation, "retry this position"
+- Personalised recommendations (weak themes → lessons and puzzles)
+
+### Phase 5 — Polish
+- Profile, stats, achievements, rating history
+- Sound design, haptics, refined animations
+- Board & piece themes; accessibility (screen reader move announcements)
+- Performance profiling, release builds, store assets
