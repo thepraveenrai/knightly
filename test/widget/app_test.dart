@@ -392,6 +392,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('go-home')));
     await tester.pumpAndSettle();
     expect(find.text('Ready for a game?'), findsOneWidget);
+    // Let the closed game finish its last save.
+    await tester.pump(const Duration(milliseconds: 50));
   });
 
   testWidgets('board renders a read-only position', (tester) async {

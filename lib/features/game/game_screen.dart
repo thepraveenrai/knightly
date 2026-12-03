@@ -9,6 +9,7 @@ import '../shared/app_board.dart';
 import '../../core/theme/knightly_colors.dart';
 import '../../core/theme/knightly_spacing.dart';
 import '../play/bot_avatar.dart';
+import '../shell/app_shell.dart';
 import '../../app/router.dart';
 import '../../data/settings.dart';
 import 'game_controller.dart';
@@ -43,7 +44,17 @@ class GameScreen extends ConsumerWidget {
           opponentName: bot?.name,
           onRematch: controller.restart,
           onReview: () => context.push(Routes.review(controller.gameId)),
-          onGoHome: () => context.go(Routes.home),
+          onGoHome: () {
+            // Switch the tab underneath to Home, then slide the game away
+            // with the normal page animation (go() would cut instantly).
+            shellTabRequest.value = 0;
+            final nav = Navigator.of(context, rootNavigator: true);
+            if (nav.canPop()) {
+              nav.popUntil((route) => route.isFirst);
+            } else {
+              context.go(Routes.home);
+            }
+          },
           onUndo:
               next.reason == GameEndReason.resignation ||
                   next.reason == GameEndReason.checkmate

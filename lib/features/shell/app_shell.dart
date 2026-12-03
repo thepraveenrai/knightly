@@ -4,31 +4,46 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/knightly_colors.dart';
 import '../../core/theme/knightly_spacing.dart';
 
+/// Asks the tab shell to switch tabs (index into [AppShell.destinations]).
+///
+/// Lets a full-screen page (like a finished game) switch the tab underneath
+/// itself before animating away, so leaving reveals the right tab smoothly.
+final shellTabRequest = ValueNotifier<int?>(null);
+
 /// Bottom-navigation scaffold hosting the five primary tabs.
-class AppShell extends StatelessWidget {
+class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
-  static const destinations = [
-    (icon: Icons.home_outlined, active: Icons.home_rounded, label: 'Home'),
-    (
-      icon: Icons.play_circle_outline_rounded,
-      active: Icons.play_circle_rounded,
-      label: 'Play',
-    ),
-    (icon: Icons.school_outlined, active: Icons.school_rounded, label: 'Learn'),
-    (
-      icon: Icons.extension_outlined,
-      active: Icons.extension_rounded,
-      label: 'Puzzles',
-    ),
-    (
-      icon: Icons.person_outline_rounded,
-      active: Icons.person_rounded,
-      label: 'Profile',
-    ),
-  ];
+  static const destinations = _destinations;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  @override
+  void initState() {
+    super.initState();
+    shellTabRequest.addListener(_onTabRequest);
+  }
+
+  @override
+  void dispose() {
+    shellTabRequest.removeListener(_onTabRequest);
+    super.dispose();
+  }
+
+  void _onTabRequest() {
+    final index = shellTabRequest.value;
+    if (index == null) return;
+    shellTabRequest.value = null;
+    // Reset the tab to its root so it opens cleanly.
+    widget.shell.goBranch(index, initialLocation: true);
+  }
+
+  StatefulNavigationShell get shell => widget.shell;
 
   @override
   Widget build(BuildContext context) {
@@ -45,12 +60,12 @@ class AppShell extends StatelessWidget {
             height: 68,
             child: Row(
               children: [
-                for (var i = 0; i < destinations.length; i++)
+                for (var i = 0; i < _destinations.length; i++)
                   Expanded(
                     child: _NavItem(
-                      icon: destinations[i].icon,
-                      activeIcon: destinations[i].active,
-                      label: destinations[i].label,
+                      icon: _destinations[i].icon,
+                      activeIcon: _destinations[i].active,
+                      label: _destinations[i].label,
                       selected: shell.currentIndex == i,
                       onTap: () => shell.goBranch(
                         i,
@@ -129,3 +144,23 @@ class _NavItem extends StatelessWidget {
     );
   }
 }
+
+const _destinations = [
+  (icon: Icons.home_outlined, active: Icons.home_rounded, label: 'Home'),
+  (
+    icon: Icons.play_circle_outline_rounded,
+    active: Icons.play_circle_rounded,
+    label: 'Play',
+  ),
+  (icon: Icons.school_outlined, active: Icons.school_rounded, label: 'Learn'),
+  (
+    icon: Icons.extension_outlined,
+    active: Icons.extension_rounded,
+    label: 'Puzzles',
+  ),
+  (
+    icon: Icons.person_outline_rounded,
+    active: Icons.person_rounded,
+    label: 'Profile',
+  ),
+];

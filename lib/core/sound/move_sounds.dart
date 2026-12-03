@@ -33,6 +33,9 @@ class PooledSoundPlayer implements SoundPlayer {
 
   final Map<MoveSound, AudioPool> _pools;
 
+  /// Playback level: -1 dB from full scale (10^(-1/20)).
+  static const _volume = 0.891;
+
   /// Loads every sound. Sounds mix with the user's music and respect the
   /// phone's silent mode.
   static Future<PooledSoundPlayer> create() async {
@@ -58,7 +61,7 @@ class PooledSoundPlayer implements SoundPlayer {
     final pool = _pools[sound];
     if (pool == null) return;
     // Never let audio problems affect the game.
-    unawaited(pool.start(volume: 1.0).then((_) {}, onError: (Object _) {}));
+    unawaited(pool.start(volume: _volume).then((_) {}, onError: (Object _) {}));
   }
 }
 

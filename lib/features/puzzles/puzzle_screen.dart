@@ -20,15 +20,20 @@ import 'puzzle_controller.dart';
 /// Which collection a puzzle was opened from ("daily", "mix" or a theme).
 typedef PuzzleSet = String;
 
+/// Puzzles opened in this app run, so "Next" never loops back to one just
+/// played even before saved progress has loaded or caught up.
+final _shownThisRun = <String>{};
+
 /// Picks the next puzzle in [set] after [current].
 String nextPuzzleId(WidgetRef ref, PuzzleSet set, {String? current}) {
   final (stats, records) =
       ref.read(puzzleProgressProvider).value ??
       (const PuzzleStats(), const <String, PuzzleRecord>{});
   final theme = PuzzleTheme.values.where((t) => t.name == set).firstOrNull;
+  if (current != null) _shownThisRun.add(current);
   return PuzzlePack.next(
     theme: theme,
-    attempted: records.keys.toSet(),
+    attempted: {...records.keys, ..._shownThisRun},
     solved: {
       for (final e in records.entries)
         if (e.value.solved) e.key,
@@ -54,6 +59,9 @@ class PuzzleScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    _shownThisRun.add(puzzleId);
+    // Keep saved progress loaded and current, for picking the next puzzle.
+    ref.watch(puzzleProgressProvider);
     final provider = puzzleControllerProvider(puzzleId);
     final state = ref.watch(provider);
     final c = ref.read(provider.notifier);

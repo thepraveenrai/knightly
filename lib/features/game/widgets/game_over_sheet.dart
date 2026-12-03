@@ -15,8 +15,8 @@ Future<void> showGameOverSheet(
   VoidCallback? onGoHome,
   Side? playerSide,
   String? opponentName,
-}) {
-  return showModalBottomSheet<void>(
+}) async {
+  final result = await showModalBottomSheet<Object>(
     context: context,
     // Size to the content (scrolls if a small screen can't fit it).
     isScrollControlled: true,
@@ -31,7 +31,13 @@ Future<void> showGameOverSheet(
       opponentName: opponentName,
     ),
   );
+  // Leave the game only once the sheet has fully closed, so the two
+  // animations don't overlap.
+  if (identical(result, _goHome)) onGoHome?.call();
 }
+
+/// Sheet result meaning "go home after closing".
+const Object _goHome = Object();
 
 class _GameOverSheet extends StatelessWidget {
   const _GameOverSheet({
@@ -153,10 +159,7 @@ class _GameOverSheet extends StatelessWidget {
                     Expanded(
                       child: TextButton.icon(
                         key: const ValueKey('go-home'),
-                        onPressed: () {
-                          Navigator.pop(context);
-                          onGoHome!();
-                        },
+                        onPressed: () => Navigator.pop(context, _goHome),
                         icon: const Icon(Icons.home_rounded),
                         label: const Text('Go Home'),
                       ),
