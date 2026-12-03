@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 
-/// The game's sound effects (synthesised by `tool/gen_sounds.dart`).
+/// The game's sound effects: recorded wood impacts from Kenney's CC0
+/// "Impact Sounds" pack, prepared by `tool/build_sounds.py`.
 enum MoveSound {
   move('move.wav'),
   capture('capture.wav'),

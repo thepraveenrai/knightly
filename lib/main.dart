@@ -33,6 +33,9 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks([
       'Puzzles',
     ], await rootBundle.loadString('assets/licenses/PUZZLES.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'Sound effects',
+    ], await rootBundle.loadString('assets/licenses/SOUNDS.txt'));
   });
 
   SystemChrome.setSystemUIOverlayStyle(
