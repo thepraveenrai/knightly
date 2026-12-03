@@ -44,6 +44,49 @@ def shape(x, max_ms, fade_ms, gain_db, floor_db=-50):
     return x
 
 
+def _biquad(x, b, a):
+    """Direct-form I biquad filter."""
+    y = np.zeros_like(x)
+    x1 = x2 = y1 = y2 = 0.0
+    b0, b1, b2 = (v / a[0] for v in b)
+    a1, a2 = a[1] / a[0], a[2] / a[0]
+    for i, xi in enumerate(x):
+        yi = b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        x2, x1, y2, y1 = x1, xi, y1, yi
+        y[i] = yi
+    return y
+
+
+def highpass(x, fc, q=0.707):
+    """Removes the low 'body' so the knock reads as a sharp click."""
+    w = 2 * np.pi * fc / RATE
+    al = np.sin(w) / (2 * q)
+    c = np.cos(w)
+    return _biquad(x, [(1 + c) / 2, -(1 + c), (1 + c) / 2],
+                   [1 + al, -2 * c, 1 - al])
+
+
+def presence(x, fc, gain_db, q=0.9):
+    """Peaking boost around fc — the bright 'tak' of wood on wood."""
+    amp = 10 ** (gain_db / 40)
+    w = 2 * np.pi * fc / RATE
+    al = np.sin(w) / (2 * q)
+    c = np.cos(w)
+    return _biquad(x, [1 + al * amp, -2 * c, 1 - al * amp],
+                   [1 + al / amp, -2 * c, 1 - al / amp])
+
+
+def tighten(x, tau_ms):
+    """Faster exponential decay after the attack: short and dry."""
+    t = np.arange(len(x)) / RATE
+    return x * np.exp(-t / (tau_ms / 1000))
+
+
+def tak(x, hp=420, boost_hz=2600, boost_db=6, tau_ms=18):
+    """Wood knock → crisp 'tak': cut the boom, lift the click, dry it up."""
+    return tighten(presence(highpass(x, hp), boost_hz, boost_db), tau_ms)
+
+
 def mix(*parts):
     """Overlay (offset_ms, signal) pairs."""
     n = max(int(o / 1000 * RATE) + len(s) for o, s in parts)
@@ -63,18 +106,33 @@ def write(name, x):
 
 
 def main(src):
-    # Move: a light, dry wooden knock — like a piece set down on a board.
-    move = shape(load(src, 'impactWood_light_000'), 120, 30, -3)
+    def norm(x):
+        return x / np.max(np.abs(x))
+
+    def tak_sound(body_name, edge_weight, body_hp=700, body_boost=8,
+                  body_tau=18, edge_name='impactPlank_medium_000'):
+        """Crisp 'tak': a wood knock (body) layered with a little plank
+        (the bright edge), both dried up."""
+        body = norm(tak(load(src, body_name), hp=body_hp, boost_hz=2800,
+                        boost_db=body_boost, tau_ms=body_tau))
+        edge = norm(tak(load(src, edge_name), hp=500, boost_db=0,
+                        tau_ms=12))
+        return mix((0, body), (0, edge * edge_weight))
+
+    # Move: a dry, crisp "tak" (energy centred near 1.8 kHz, ~30 ms).
+    move = shape(tak_sound('impactWood_light_000', 0.08), 70, 20, -3)
     write('move.wav', move)
 
-    # Capture: fuller wooden hit with a little more weight.
-    write('capture.wav',
-          shape(load(src, 'impactWood_medium_002'), 170, 45, -1))
+    # Capture: a heavier "TAK" — more wooden body, a little longer.
+    write('capture.wav', shape(
+        tak_sound('impactWood_medium_002', 0.30, body_hp=450, body_boost=6,
+                  body_tau=26, edge_name='impactPlank_medium_004'),
+        100, 30, -1))
 
-    # Castling: king then rook — two quick knocks with different takes.
+    # Castling: "tak-tak" — king then rook, two different takes.
     write('castle.wav', mix(
-        (0, shape(load(src, 'impactWood_light_004'), 110, 30, -3)),
-        (95, shape(load(src, 'impactWood_light_002'), 120, 30, -4)),
+        (0, shape(tak_sound('impactWood_light_000', 0.08), 70, 20, -3)),
+        (85, shape(tak_sound('impactWood_light_002', 0.08), 70, 20, -4)),
     ))
 
     # Check: the move knock with a short, quiet bell tail so it stands out.
