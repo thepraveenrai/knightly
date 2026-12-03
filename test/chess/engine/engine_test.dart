@@ -17,6 +17,7 @@ class ScriptedTransport implements UciTransport {
 
   @override
   void send(String command) {
+    if (broken) throw StateError('Stockfish is not ready');
     sent.add(command);
     if (command == 'isready') scheduleMicrotask(() => _out.add('readyok'));
     if (command.startsWith('go') && replies.isNotEmpty) {
@@ -28,8 +29,17 @@ class ScriptedTransport implements UciTransport {
     }
   }
 
+  /// When set, every write fails (an engine that has died natively).
+  bool broken = false;
+
+  /// Completes the close; lets tests hold a shutdown open.
+  Completer<void>? closeGate;
+
   @override
-  Future<void> close() async => closed = true;
+  Future<void> close() async {
+    await closeGate?.future;
+    closed = true;
+  }
 
   /// Simulates the engine process exiting.
   Future<void> die() => _out.close();
@@ -202,6 +212,48 @@ void main() {
       await first.die();
       await expectLater(pending, throwsA(isA<EngineUnavailableException>()));
       expect((await e.search(req)).bestMove, 'd2d4');
+      expect(n, 2);
+    });
+
+    test('an engine that rejects writes is replaced, not reused', () async {
+      final first = ScriptedTransport();
+      final second = ScriptedTransport()..replies.add(['bestmove g1f3']);
+      var n = 0;
+      final e = UciEngine(() async => ++n == 1 ? first : second);
+      final req = EngineRequest(
+        startFen: ChessGame.standard().startFen,
+        limit: const DepthLimit(1),
+      );
+      await e.newGame();
+      first.broken = true;
+      await expectLater(
+        e.search(req),
+        throwsA(isA<EngineUnavailableException>()),
+      );
+      expect((await e.search(req)).bestMove, 'g1f3');
+      expect(n, 2);
+    });
+
+    test('a new engine starts only after the old one has closed', () async {
+      final first = ScriptedTransport()..closeGate = Completer();
+      final second = ScriptedTransport()..replies.add(['bestmove e2e4']);
+      var n = 0;
+      final e = UciEngine(() async {
+        n++;
+        if (n == 2) expect(first.closed, isTrue);
+        return n == 1 ? first : second;
+      });
+      final req = EngineRequest(
+        startFen: ChessGame.standard().startFen,
+        limit: const DepthLimit(1),
+      );
+      await e.newGame();
+      await first.die();
+      final next = e.search(req);
+      await pumpEventQueue();
+      expect(n, 1, reason: 'waits for the old engine to shut down');
+      first.closeGate!.complete();
+      expect((await next).bestMove, 'e2e4');
       expect(n, 2);
     });
 

@@ -326,7 +326,14 @@ class GameController extends Notifier<GameViewState> {
       }
 
       if (!ref.mounted || generation != _generation) return;
-      final next = uci == null ? null : position.playUci(uci);
+      // Never leave the bot stuck on its turn: if the chosen move can't be
+      // played, fall back to the engine's best move, then any legal move.
+      final legal = position.legalUciMoves;
+      final next = [
+        uci,
+        result.bestMove,
+        ...legal,
+      ].nonNulls.map(position.playUci).nonNulls.firstOrNull;
       if (next == null) {
         state = state.copyWith(isThinking: false);
         return;

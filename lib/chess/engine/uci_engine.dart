@@ -26,6 +26,10 @@ class UciEngine implements ChessEngine {
 
   final Future<UciTransport> Function() _connect;
   Future<UciTransport>? _transport;
+
+  /// Shutdown of a dropped connection; a new engine starts only after it,
+  /// since the device allows one engine instance at a time.
+  Future<void> _closing = Future.value();
   StreamSubscription<String>? _sub;
 
   /// Chain that serialises requests.
@@ -50,26 +54,27 @@ class UciEngine implements ChessEngine {
     if (_disposed) {
       return Future.error(const EngineUnavailableException('disposed'));
     }
-    return _transport ??= _connect().then(
-      (t) {
-        _sub = t.output.listen(
-          _onLine,
-          onDone: () => _reset('engine exited'),
-          onError: (Object _) => _reset('engine output failed'),
+    return _transport ??= _closing
+        .then((_) => _connect())
+        .then(
+          (t) {
+            _sub = t.output.listen(
+              _onLine,
+              onDone: () => _reset('engine exited'),
+              onError: (Object _) => _reset('engine output failed'),
+            );
+            _send(t, 'setoption name Hash value 64');
+            _send(t, 'setoption name Threads value 2');
+            return t;
+          },
+          onError: (Object e) {
+            // Don't cache a failed start: the next request retries.
+            _transport = null;
+            throw e is EngineUnavailableException
+                ? e
+                : EngineUnavailableException('$e');
+          },
         );
-        t
-          ..send('setoption name Hash value 64')
-          ..send('setoption name Threads value 2');
-        return t;
-      },
-      onError: (Object e) {
-        // Don't cache a failed start: the next request retries.
-        _transport = null;
-        throw e is EngineUnavailableException
-            ? e
-            : EngineUnavailableException('$e');
-      },
-    );
   }
 
   /// Drops the current connection so the next request starts a fresh engine,
@@ -92,7 +97,21 @@ class UciEngine implements ChessEngine {
       ready.completeError(EngineUnavailableException(reason));
     }
     if (transport != null) {
-      unawaited(transport.then((t) => t.close()).catchError((Object _) {}));
+      _closing = transport
+          .then((t) => t.close())
+          .timeout(const Duration(seconds: 6))
+          .catchError((Object _) {});
+    }
+  }
+
+  /// Sends [command]; a write the engine can't take drops the connection so
+  /// the next request starts a fresh engine instead of failing forever.
+  void _send(UciTransport t, String command) {
+    try {
+      t.send(command);
+    } on Object catch (e) {
+      _reset('engine write failed');
+      throw EngineUnavailableException('engine write failed: $e');
     }
   }
 
@@ -122,7 +141,7 @@ class UciEngine implements ChessEngine {
 
   Future<void> _isReady(UciTransport t) {
     final ready = _ready ??= Completer<void>();
-    t.send('isready');
+    _send(t, 'isready');
     return ready.future.timeout(
       readyTimeout,
       onTimeout: () {
@@ -147,7 +166,7 @@ class UciEngine implements ChessEngine {
   @override
   Future<void> newGame() => _enqueue(() async {
     final t = await _ensureTransport();
-    t.send('ucinewgame');
+    _send(t, 'ucinewgame');
     await _isReady(t);
   });
 
@@ -164,9 +183,8 @@ class UciEngine implements ChessEngine {
 
     final active = _ActiveSearch(side);
     _active = active;
-    t
-      ..send('position fen ${request.startFen}$moves')
-      ..send('go ${request.limit.uci}');
+    _send(t, 'position fen ${request.startFen}$moves');
+    _send(t, 'go ${request.limit.uci}');
     return active.completer.future.timeout(
       _searchBudget(request.limit),
       onTimeout: () {
@@ -179,7 +197,7 @@ class UciEngine implements ChessEngine {
   void _applyOptions(UciTransport t, EngineRequest request) {
     if (_multiPv != request.multiPv) {
       _multiPv = request.multiPv;
-      t.send('setoption name MultiPV value ${request.multiPv}');
+      _send(t, 'setoption name MultiPV value ${request.multiPv}');
     }
     final key = switch (request.strength) {
       FullStrength() => 'full',
@@ -189,11 +207,10 @@ class UciEngine implements ChessEngine {
     _strengthKey = key;
     switch (request.strength) {
       case FullStrength():
-        t.send('setoption name UCI_LimitStrength value false');
+        _send(t, 'setoption name UCI_LimitStrength value false');
       case EloStrength(:final elo):
-        t
-          ..send('setoption name UCI_LimitStrength value true')
-          ..send('setoption name UCI_Elo value ${elo.clamp(1320, 3190)}');
+        _send(t, 'setoption name UCI_LimitStrength value true');
+        _send(t, 'setoption name UCI_Elo value ${elo.clamp(1320, 3190)}');
     }
   }
 
@@ -207,7 +224,9 @@ class UciEngine implements ChessEngine {
   @override
   void stop() {
     if (_active == null) return;
-    _transport?.then((t) => t.send('stop'));
+    unawaited(
+      _transport?.then((t) => _send(t, 'stop')).catchError((Object _) {}),
+    );
   }
 
   @override

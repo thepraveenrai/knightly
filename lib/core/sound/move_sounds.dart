@@ -26,12 +26,24 @@ class SilentSoundPlayer implements SoundPlayer {
   void play(MoveSound sound) {}
 }
 
-/// Low-latency playback from pre-loaded pools, so rapid moves never wait on
-/// file loading and overlapping sounds don't cut each other off.
+/// Low-latency playback from a fixed set of pre-loaded players.
+///
+/// Each sound gets [_voices] players that are reused round-robin, so rapid
+/// moves can overlap without cutting each other off and nothing new is ever
+/// created during a game. (audioplayers' `AudioPool` can't be used here: in
+/// low-latency mode it never learns a sound finished, so it creates a new
+/// native player for every move until the device runs out and audio stops.)
 class PooledSoundPlayer implements SoundPlayer {
-  PooledSoundPlayer._(this._pools);
+  PooledSoundPlayer._(this._players);
 
-  final Map<MoveSound, AudioPool> _pools;
+  final Map<MoveSound, List<AudioPlayer>> _players;
+  final Map<MoveSound, int> _turn = {};
+
+  /// The latest command queued for each player, so a stop never races the
+  /// following play.
+  final Map<AudioPlayer, Future<void>> _pending = {};
+
+  static const _voices = 2;
 
   /// Playback level: -1 dB from full scale (10^(-1/20)).
   static const _volume = 0.891;
@@ -45,23 +57,39 @@ class PooledSoundPlayer implements SoundPlayer {
         respectSilence: true,
       ).build(),
     );
-    final pools = <MoveSound, AudioPool>{};
+    final players = <MoveSound, List<AudioPlayer>>{};
     for (final s in MoveSound.values) {
-      pools[s] = await AudioPool.createFromAsset(
-        path: 'sounds/${s.file}',
-        maxPlayers: 3,
-        playerMode: PlayerMode.lowLatency,
-      );
+      players[s] = [for (var i = 0; i < _voices; i++) await _load(s)];
     }
-    return PooledSoundPlayer._(pools);
+    return PooledSoundPlayer._(players);
+  }
+
+  static Future<AudioPlayer> _load(MoveSound sound) async {
+    final player = AudioPlayer();
+    await player.setPlayerMode(PlayerMode.lowLatency);
+    await player.setReleaseMode(ReleaseMode.stop);
+    await player.setSource(AssetSource('sounds/${sound.file}'));
+    await player.setVolume(_volume);
+    return player;
   }
 
   @override
   void play(MoveSound sound) {
-    final pool = _pools[sound];
-    if (pool == null) return;
-    // Never let audio problems affect the game.
-    unawaited(pool.start(volume: _volume).then((_) {}, onError: (Object _) {}));
+    final voices = _players[sound];
+    if (voices == null || voices.isEmpty) return;
+    final turn = _turn[sound] ?? 0;
+    _turn[sound] = (turn + 1) % voices.length;
+    final player = voices[turn];
+    // Stop first: a low-latency player only restarts a sound from a fresh
+    // stream. Never let audio problems affect the game.
+    final previous = _pending[player] ?? Future<void>.value();
+    final next = previous
+        .then((_) async {
+          await player.stop();
+          await player.resume();
+        })
+        .catchError((Object _) {});
+    _pending[player] = next;
   }
 }
 
