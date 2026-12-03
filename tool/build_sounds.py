@@ -26,8 +26,12 @@ def load(src, name):
     return x
 
 
-def shape(x, max_ms, fade_ms, gain_db, floor_db=-50):
-    """Start on the hit, cut the tail below floor_db, fade out, set level."""
+def shape(x, max_ms, fade_ms, gain_db, floor_db=-50, drive=None):
+    """Start on the hit, cut the tail below floor_db, fade out, set level.
+
+    [drive] adds gentle tanh saturation, raising perceived loudness of
+    very short sounds on phone speakers while keeping the same peak.
+    """
     peak = np.max(np.abs(x)) or 1.0
     env = np.abs(x) / peak
     start = max(0, int(np.argmax(env > 0.02)) - int(0.002 * RATE))
@@ -40,6 +44,8 @@ def shape(x, max_ms, fade_ms, gain_db, floor_db=-50):
     fade = min(len(x), int(fade_ms / 1000 * RATE))
     if fade:
         x[-fade:] *= np.linspace(1, 0, fade) ** 2
+    if drive:
+        x = np.tanh(drive * x / (np.max(np.abs(x)) or 1.0))
     x *= 10 ** (gain_db / 20) / (np.max(np.abs(x)) or 1.0)
     return x
 
@@ -120,28 +126,28 @@ def main(src):
         return mix((0, body), (0, edge * edge_weight))
 
     # Move: a dry, crisp "tak" (energy centred near 1.8 kHz, ~30 ms).
-    move = shape(tak_sound('impactWood_light_000', 0.08), 70, 20, -3)
+    move = shape(tak_sound('impactWood_light_000', 0.08), 70, 20, -0.5, drive=3.0)
     write('move.wav', move)
 
     # Capture: a heavier "TAK" — more wooden body, a little longer.
     write('capture.wav', shape(
         tak_sound('impactWood_medium_002', 0.30, body_hp=450, body_boost=6,
                   body_tau=26, edge_name='impactPlank_medium_004'),
-        100, 30, -1))
+        100, 30, -0.3, drive=2.5))
 
     # Castling: "tak-tak" — king then rook, two different takes.
     write('castle.wav', mix(
-        (0, shape(tak_sound('impactWood_light_000', 0.08), 70, 20, -3)),
-        (85, shape(tak_sound('impactWood_light_002', 0.08), 70, 20, -4)),
+        (0, shape(tak_sound('impactWood_light_000', 0.08), 70, 20, -0.5, drive=3.0)),
+        (85, shape(tak_sound('impactWood_light_002', 0.08), 70, 20, -1.5, drive=3.0)),
     ))
 
     # Check: the move knock with a short, quiet bell tail so it stands out.
-    bell = shape(load(src, 'impactBell_heavy_003'), 320, 220, -15)
+    bell = shape(load(src, 'impactBell_heavy_003'), 320, 220, -12)
     write('check.wav', mix((0, move), (10, bell)))
 
     # Game over: a soft bell, well below the move level.
     write('game_end.wav',
-          shape(load(src, 'impactBell_heavy_000'), 900, 600, -9))
+          shape(load(src, 'impactBell_heavy_000'), 900, 600, -4))
 
 
 if __name__ == '__main__':

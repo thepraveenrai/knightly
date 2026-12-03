@@ -58,7 +58,7 @@ class PooledSoundPlayer implements SoundPlayer {
     final pool = _pools[sound];
     if (pool == null) return;
     // Never let audio problems affect the game.
-    unawaited(pool.start(volume: 0.85).then((_) {}, onError: (Object _) {}));
+    unawaited(pool.start(volume: 1.0).then((_) {}, onError: (Object _) {}));
   }
 }
 
