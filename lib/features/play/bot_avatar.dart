@@ -17,7 +17,9 @@ enum _Look {
   duchess,
   baron,
   knightfall,
-  tinker,
+
+  /// Knightly Engine: the app's own logo, not a drawn character.
+  engine,
 }
 
 /// Each bot's character and portrait background (light to dark as strength
@@ -35,16 +37,17 @@ const _looks = <String, (_Look, Color)>{
   'knightfall': (_Look.knightfall, KnightlyColors.navy),
 };
 
-const _tinkerLook = (_Look.tinker, Color(0xFF3E7C84));
+/// Knightly Engine wears the app logo on the logo's own slate background.
+const _engineLook = (_Look.engine, Color(0xFF2F363E));
 
 (_Look, Color) _lookFor(BotProfile bot) =>
-    Bots.isCustom(bot.id) ? _tinkerLook : _looks[bot.id] ?? _looks['pip']!;
+    Bots.isCustom(bot.id) ? _engineLook : _looks[bot.id] ?? _looks['pip']!;
 
 /// A bot's animated character portrait: a chess-piece character that
 /// gently bobs and blinks.
 ///
 /// Every bot has its own character, from Pip the pawn to Knightfall the
-/// king; Knightly Engine (any rating) is a little robot.
+/// king; Knightly Engine (any rating) is the Knightly logo itself.
 class BotAvatar extends StatefulWidget {
   const BotAvatar({
     super.key,
@@ -106,12 +109,21 @@ class _BotAvatarState extends State<BotAvatar>
         ),
         clipBehavior: Clip.antiAlias,
         child: RepaintBoundary(
-          child: CustomPaint(
-            painter: _CharacterPainter(
-              look: look,
-              idle: reduceMotion ? const AlwaysStoppedAnimation(0.25) : _idle,
-            ),
-          ),
+          child: look == _Look.engine
+              ? _EngineMark(
+                  size: size,
+                  idle: reduceMotion
+                      ? const AlwaysStoppedAnimation(0.25)
+                      : _idle,
+                )
+              : CustomPaint(
+                  painter: _CharacterPainter(
+                    look: look,
+                    idle: reduceMotion
+                        ? const AlwaysStoppedAnimation(0.25)
+                        : _idle,
+                  ),
+                ),
         ),
       ),
     );
@@ -161,8 +173,8 @@ class _CharacterPainter extends CustomPainter {
         _baron(canvas, blink);
       case _Look.knightfall:
         _king(canvas, blink, phase);
-      case _Look.tinker:
-        _tinker(canvas, blink, phase);
+      case _Look.engine:
+        break; // Drawn by _EngineMark.
     }
     canvas.restore();
   }
@@ -735,75 +747,84 @@ class _CharacterPainter extends CustomPainter {
     _base(c, body);
   }
 
-  /// Knightly Engine (custom rating): a friendly robot with a rating dial.
-  void _tinker(Canvas c, bool blink, double phase) {
-    const body = KnightlyColors.ivory;
-    // Antenna with a blinking light.
-    c.drawLine(const Offset(50, 18), const Offset(50, 8), _stroke(_ink, 2.4));
-    final on = math.sin(phase * 4 * math.pi) > 0;
-    c.drawCircle(
-      const Offset(50, 7),
-      4,
-      _fill(on ? KnightlyColors.warning : KnightlyColors.goldSoft),
-    );
-    c.drawCircle(const Offset(50, 7), 4, _stroke(_ink, 2));
-    // Body.
-    _shape(
-      c,
-      Path()
-        ..addRRect(RRect.fromLTRBR(34, 52, 66, 80, const Radius.circular(5))),
-      body,
-    );
-    // Dial: the needle sweeps, like choosing a rating.
-    const dial = Offset(50, 66);
-    c.drawArc(
-      Rect.fromCircle(center: dial, radius: 8),
-      math.pi,
-      math.pi,
-      false,
-      _stroke(_ink, 2),
-    );
-    final angle =
-        math.pi +
-        (0.2 + 0.6 * (0.5 + 0.5 * math.sin(phase * 2 * math.pi))) * math.pi;
-    c.drawLine(
-      dial,
-      dial + Offset(math.cos(angle) * 7, math.sin(angle) * 7),
-      _stroke(KnightlyColors.danger, 2),
-    );
-    // Head with ear bolts.
-    for (final x in [28.0, 72.0]) {
-      c.drawCircle(Offset(x, 35), 3.5, _fill(KnightlyColors.slate));
-    }
-    _shape(
-      c,
-      Path()
-        ..addRRect(RRect.fromLTRBR(30, 18, 70, 51, const Radius.circular(9))),
-      body,
-    );
-    // Screen eyes.
-    for (final x in [42.0, 58.0]) {
-      final r = blink
-          ? Rect.fromCenter(center: Offset(x, 32), width: 8, height: 2)
-          : Rect.fromCenter(center: Offset(x, 32), width: 7, height: 9);
-      c.drawRRect(
-        RRect.fromRectAndRadius(r, const Radius.circular(2)),
-        _fill(const Color(0xFF2B8C96)),
-      );
-    }
-    // Grille mouth.
-    final grille = _stroke(_ink, 1.6);
-    c.drawRRect(
-      RRect.fromLTRBR(42, 40, 58, 46, const Radius.circular(2)),
-      grille,
-    );
-    for (final x in [46.0, 50.0, 54.0]) {
-      c.drawLine(Offset(x, 40), Offset(x, 46), grille);
-    }
-    _base(c, body);
-  }
-
   @override
   bool shouldRepaint(_CharacterPainter old) =>
       old.look != look || old.idle != idle;
+}
+
+/// Knightly Engine's portrait: the gold Knightly knight that floats gently,
+/// with a soft breathing glow and a light sheen sweeping across it.
+class _EngineMark extends StatelessWidget {
+  const _EngineMark({required this.size, required this.idle});
+
+  final double size;
+  final Animation<double> idle;
+
+  static const _gold = KnightlyColors.gold;
+
+  @override
+  Widget build(BuildContext context) {
+    final mark = Padding(
+      padding: EdgeInsets.all(size * 0.17),
+      child: Image.asset(
+        'assets/brand/engine_mark.png',
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        excludeFromSemantics: true,
+      ),
+    );
+    return AnimatedBuilder(
+      animation: idle,
+      child: mark,
+      builder: (context, child) {
+        final wave = math.sin(idle.value * 2 * math.pi);
+        // Sheen crosses during the last third of each cycle.
+        final sweep = (idle.value - 0.62) / 0.3;
+        final sheen = sweep > 0 && sweep < 1;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            // Breathing glow behind the knight.
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  radius: 0.62,
+                  colors: [
+                    _gold.withValues(alpha: 0.20 + 0.12 * wave),
+                    _gold.withValues(alpha: 0),
+                  ],
+                ),
+              ),
+            ),
+            Transform.translate(
+              offset: Offset(0, wave * size * 0.025),
+              child: sheen
+                  ? ShaderMask(
+                      blendMode: BlendMode.srcATop,
+                      shaderCallback: (bounds) {
+                        final p = -0.4 + sweep * 1.8;
+                        return LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: const [
+                            Color(0x00FFFFFF),
+                            Color(0xF2FFFFFF),
+                            Color(0x00FFFFFF),
+                          ],
+                          stops: [
+                            (p - 0.22).clamp(0.0, 1.0),
+                            p.clamp(0.0, 1.0),
+                            (p + 0.22).clamp(0.0, 1.0),
+                          ],
+                        ).createShader(bounds);
+                      },
+                      child: child,
+                    )
+                  : child,
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
