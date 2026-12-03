@@ -61,11 +61,37 @@ final savedGamesProvider = StreamProvider<List<SavedGame>>((ref) async* {
   }
 });
 
+/// Games that ended or were abandoned in this session.
+///
+/// Updated the instant it happens, so "Continue game" never offers a game
+/// that's over while the saved list is still reloading in the background
+/// (it would flash on Home right after leaving a finished game).
+final closedGameIdsProvider = NotifierProvider<ClosedGameIds, Set<String>>(
+  ClosedGameIds.new,
+);
+
+class ClosedGameIds extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  void close(String id) {
+    if (!state.contains(id)) state = {...state, id};
+  }
+
+  /// The game is live again (e.g. a takeback after resigning).
+  void reopen(String id) {
+    if (state.contains(id)) state = {...state}..remove(id);
+  }
+}
+
 /// The game to offer under "Continue", if any.
 final ongoingGameProvider = Provider<SavedGame?>((ref) {
   final games = ref.watch(savedGamesProvider).value ?? const [];
+  final closed = ref.watch(closedGameIdsProvider);
   for (final g in games) {
-    if (!g.isFinished && g.uciMoves.isNotEmpty) return g;
+    if (!g.isFinished && g.uciMoves.isNotEmpty && !closed.contains(g.id)) {
+      return g;
+    }
   }
   return null;
 });

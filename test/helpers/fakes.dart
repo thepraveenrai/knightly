@@ -6,6 +6,7 @@ import 'package:knightly/data/analysis_repository.dart';
 import 'package:knightly/data/game_repository.dart';
 import 'package:knightly/data/lesson_progress.dart';
 import 'package:knightly/data/puzzle_progress.dart';
+import 'package:knightly/data/saved_game.dart';
 import 'package:knightly/data/providers.dart';
 import 'package:knightly/features/game/game_controller.dart';
 import 'package:knightly/features/learn/lesson_controller.dart';
@@ -68,6 +69,45 @@ class FakeEngine implements ChessEngine {
 }
 
 /// Provider overrides for tests: fake engine, in-memory storage, no pacing.
+/// Real storage, but listing games takes as long as on a phone, so tests
+/// see the frames where a screen still shows the previous list.
+class SlowGameRepository implements GameRepository {
+  SlowGameRepository(this._inner);
+
+  /// A fresh in-memory store.
+  factory SlowGameRepository.inMemory() => SlowGameRepository(
+    SembastGameRepository(
+      newDatabaseFactoryMemory().openDatabase('knightly-slow.db'),
+    ),
+  );
+
+  final GameRepository _inner;
+  static const delay = Duration(milliseconds: 200);
+
+  @override
+  Future<List<SavedGame>> all({int? limit}) async {
+    final games = await _inner.all(limit: limit);
+    await Future<void>.delayed(delay);
+    return games;
+  }
+
+  @override
+  Future<void> save(SavedGame game, {bool notify = true}) =>
+      _inner.save(game, notify: notify);
+  @override
+  void notifyChanged() => _inner.notifyChanged();
+  @override
+  Future<SavedGame?> byId(String id) => _inner.byId(id);
+  @override
+  Future<SavedGame?> latestOngoing() => _inner.latestOngoing();
+  @override
+  Future<void> delete(String id) => _inner.delete(id);
+  @override
+  Future<List<String>> clearFinished() => _inner.clearFinished();
+  @override
+  Stream<void> get changes => _inner.changes;
+}
+
 List<Override> testOverrides({
   required FakeEngine engine,
   GameRepository? repository,

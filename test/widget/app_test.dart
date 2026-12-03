@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:knightly/app/app.dart';
 import 'package:knightly/chess/chess.dart';
 import 'package:knightly/chessboard/chessboard.dart';
+import 'package:knightly/data/game_repository.dart';
 import 'package:knightly/data/settings.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,14 +19,17 @@ void main() {
 
   late FakeEngine engine;
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    GameRepository? repository,
+  }) async {
     engine = FakeEngine();
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: testOverrides(engine: engine),
+        overrides: testOverrides(engine: engine, repository: repository),
         child: const KnightlyApp(),
       ),
     );
@@ -376,7 +380,9 @@ void main() {
   });
 
   testWidgets('Go Home from the game-over sheet', (tester) async {
-    await pumpApp(tester);
+    // Saved games load with phone-like latency, to catch a stale
+    // "Continue game" card flashing on Home.
+    await pumpApp(tester, repository: SlowGameRepository.inMemory());
     await openPassAndPlay(tester);
     for (final (f, t) in [
       ('f2', 'f3'),
@@ -390,8 +396,14 @@ void main() {
       await tester.pumpAndSettle();
     }
     await tester.tap(find.byKey(const ValueKey('go-home')));
+    // Frame by frame: the finished game must never flash up as "Continue".
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.byKey(const ValueKey('continue-game')), findsNothing);
+    }
     await tester.pumpAndSettle();
     expect(find.text('Ready for a game?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('continue-game')), findsNothing);
     // Let the closed game finish its last save.
     await tester.pump(const Duration(milliseconds: 50));
   });

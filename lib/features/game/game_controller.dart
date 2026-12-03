@@ -461,6 +461,7 @@ class GameController extends Notifier<GameViewState> {
     _cancelEngineWork();
     final abandoned = game.status.isOngoing ? _id : null;
     if (abandoned != null) {
+      ref.read(closedGameIdsProvider.notifier).close(abandoned);
       unawaited(
         ref.read(gameRepositoryProvider).delete(abandoned).catchError((_) {}),
       );
@@ -484,6 +485,7 @@ class GameController extends Notifier<GameViewState> {
   Future<void> abort() async {
     _cancelEngineWork();
     _announced = false;
+    ref.read(closedGameIdsProvider.notifier).close(_id);
     try {
       await ref.read(gameRepositoryProvider).delete(_id);
     } on Object {
@@ -522,6 +524,12 @@ class GameController extends Notifier<GameViewState> {
 
   void _persist() {
     final repo = ref.read(gameRepositoryProvider);
+    final closed = ref.read(closedGameIdsProvider.notifier);
+    if (game.status.isOver) {
+      closed.close(_id);
+    } else {
+      closed.reopen(_id);
+    }
     if (game.moves.isEmpty && game.resignedBy == null) {
       _announced = false;
       unawaited(repo.delete(_id).catchError((_) {}));
