@@ -64,6 +64,7 @@ class AppBoard extends ConsumerWidget {
       showCoordinates: showCoordinates && s.showCoordinates,
       animate: animate,
       haptics: s.haptics && onSquareTap != null,
+      sound: s.sound && onSquareTap != null,
     );
   }
 }

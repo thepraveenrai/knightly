@@ -60,6 +60,7 @@ final class BoardSettings {
     this.showCoordinates = true,
     this.showLegalMoves = true,
     this.haptics = true,
+    this.sound = true,
   });
 
   final BoardTheme boardTheme;
@@ -74,6 +75,9 @@ final class BoardSettings {
 
   /// Vibration feedback on moves.
   final bool haptics;
+
+  /// Move sound effects.
+  final bool sound;
 
   /// The set to draw with: [baseSet] in [pieceColors] when supported.
   PieceSet get pieceSet => effective(baseSet, pieceColors);
@@ -94,6 +98,7 @@ final class BoardSettings {
     bool? showCoordinates,
     bool? showLegalMoves,
     bool? haptics,
+    bool? sound,
   }) => BoardSettings(
     boardTheme: boardTheme ?? this.boardTheme,
     baseSet: baseSet ?? this.baseSet,
@@ -101,6 +106,7 @@ final class BoardSettings {
     showCoordinates: showCoordinates ?? this.showCoordinates,
     showLegalMoves: showLegalMoves ?? this.showLegalMoves,
     haptics: haptics ?? this.haptics,
+    sound: sound ?? this.sound,
   );
 }
 
@@ -111,6 +117,7 @@ class BoardSettingsController extends Notifier<BoardSettings> {
   static const _kCoords = 'board.coordinates';
   static const _kLegal = 'board.legalMoves';
   static const _kHaptics = 'board.haptics';
+  static const _kSound = 'board.sound';
 
   SettingsStore get _store => ref.read(settingsStoreProvider);
 
@@ -124,6 +131,7 @@ class BoardSettingsController extends Notifier<BoardSettings> {
       showCoordinates: s.getBool(_kCoords) ?? true,
       showLegalMoves: s.getBool(_kLegal) ?? true,
       haptics: s.getBool(_kHaptics) ?? true,
+      sound: s.getBool(_kSound) ?? true,
     );
   }
 
@@ -157,6 +165,11 @@ class BoardSettingsController extends Notifier<BoardSettings> {
   void setHaptics(bool value) {
     state = state.copyWith(haptics: value);
     unawaited(_store.setBool(_kHaptics, value));
+  }
+
+  void setSound(bool value) {
+    state = state.copyWith(sound: value);
+    unawaited(_store.setBool(_kSound, value));
   }
 }
 

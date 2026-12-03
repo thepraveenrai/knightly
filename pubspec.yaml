@@ -7,6 +7,7 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
+  audioplayers: ^6.5.1
   cupertino_ui: ^1.1.7
   dartchess: ^0.15.0
   flutter:
@@ -35,6 +36,7 @@ flutter:
     - assets/google_fonts/
     - assets/licenses/
     - assets/puzzles/
+    - assets/sounds/
     - assets/pieces/knightly/
     - assets/pieces/chessnut/
     - assets/pieces/fantasy/

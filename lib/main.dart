@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
+import 'core/sound/move_sounds.dart';
 import 'chessboard/piece_colors.dart';
 import 'chessboard/piece_set.dart';
 import 'data/settings.dart';
@@ -57,6 +60,14 @@ Future<void> main() async {
       PieceColors.byId(prefs.getString(BoardSettingsController.kColors)),
     ),
   );
+  // Load move sounds in the background; play is a no-op until ready.
+  unawaited(
+    PooledSoundPlayer.create().then(
+      (player) => MoveSounds.player = player,
+      onError: (Object _) {},
+    ),
+  );
+
   runApp(
     ProviderScope(
       overrides: [

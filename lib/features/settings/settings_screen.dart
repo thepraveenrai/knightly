@@ -167,6 +167,18 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 const Divider(indent: Space.md, endIndent: Space.md),
                 SwitchListTile(
+                  key: const ValueKey('sound-switch'),
+                  title: Text('Sound effects', style: text.titleSmall),
+                  subtitle: Text(
+                    'Hear moves, captures, castling and checks',
+                    style: text.bodySmall,
+                  ),
+                  value: s.sound,
+                  activeThumbColor: KnightlyColors.gold,
+                  onChanged: c.setSound,
+                ),
+                const Divider(indent: Space.md, endIndent: Space.md),
+                SwitchListTile(
                   key: const ValueKey('haptics-switch'),
                   title: Text('Vibration', style: text.titleSmall),
                   subtitle: Text(

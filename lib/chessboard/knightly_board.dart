@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/sound/move_sounds.dart';
 import '../core/theme/board_theme.dart';
 import '../core/theme/knightly_spacing.dart';
 import 'board_annotations.dart';
@@ -36,6 +37,7 @@ class KnightlyBoard extends StatefulWidget {
     this.showCoordinates = true,
     this.animate = true,
     this.haptics = false,
+    this.sound = false,
   });
 
   final Position position;
@@ -66,6 +68,9 @@ class KnightlyBoard extends StatefulWidget {
 
   /// Vibrate on moves, captures and checks played forward.
   final bool haptics;
+
+  /// Play move sounds for moves played forward.
+  final bool sound;
 
   @override
   State<KnightlyBoard> createState() => _KnightlyBoardState();
@@ -117,20 +122,41 @@ class _KnightlyBoardState extends State<KnightlyBoard>
       _moving = const {};
     }
     _skipNextAnimation = false;
-    if (widget.haptics && steppedForward) _buzz(old.position);
+    if ((widget.haptics || widget.sound) && steppedForward) {
+      _feedback(old.position);
+    }
   }
 
-  /// Tactile feedback: a tick for a move, firmer for a capture, strong for
-  /// check.
-  void _buzz(Position before) {
-    final captured =
-        widget.position.board.occupied.size < before.board.occupied.size;
-    if (widget.position.isCheck) {
-      HapticFeedback.heavyImpact();
-    } else if (captured) {
-      HapticFeedback.mediumImpact();
-    } else {
-      HapticFeedback.selectionClick();
+  /// Sound and/or vibration for a move played forward, matched to what the
+  /// move did: game over, check, castling, capture or a quiet move.
+  void _feedback(Position before) {
+    final pos = widget.position;
+    final captured = pos.board.occupied.size < before.board.occupied.size;
+    final move = widget.lastMove;
+    final castled =
+        move != null &&
+        pos.board.pieceAt(move.to)?.role == Role.king &&
+        (move.to.file - move.from.file).abs() == 2;
+    final over =
+        pos.isCheckmate || pos.isStalemate || pos.isInsufficientMaterial;
+
+    if (widget.sound) {
+      MoveSounds.player.play(switch (()) {
+        _ when over => MoveSound.gameEnd,
+        _ when pos.isCheck => MoveSound.check,
+        _ when castled => MoveSound.castle,
+        _ when captured => MoveSound.capture,
+        _ => MoveSound.move,
+      });
+    }
+    if (widget.haptics) {
+      if (pos.isCheck || over) {
+        HapticFeedback.heavyImpact();
+      } else if (captured) {
+        HapticFeedback.mediumImpact();
+      } else {
+        HapticFeedback.selectionClick();
+      }
     }
   }
 
