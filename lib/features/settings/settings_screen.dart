@@ -1,6 +1,7 @@
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../chess/chess_game.dart';
 import '../../chessboard/chessboard.dart';
@@ -218,8 +219,52 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: Space.xl),
+          const SectionHeader(title: 'iQNex Apps'),
+          KnightlyCard(
+            padding: const EdgeInsets.symmetric(vertical: Space.xxs),
+            child: ListTile(
+              key: const ValueKey('iqnex-apps'),
+              leading: const Icon(
+                Icons.apps_rounded,
+                color: KnightlyColors.goldDeep,
+              ),
+              title: Text('More apps from iQNex', style: text.titleSmall),
+              subtitle: Text(
+                'See our other apps on Google Play.',
+                style: text.bodySmall,
+              ),
+              trailing: const Icon(Icons.open_in_new_rounded, size: 20),
+              onTap: () => _openIqnexApps(context),
+            ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// iQNex's developer page on Google Play.
+final _iqnexAppsUrl = Uri.parse(
+  'https://play.google.com/store/apps/dev?id=9073424008369540959',
+);
+
+/// Opens iQNex's apps in the Play Store app (or the browser if Play isn't
+/// available). The rest of Knightly stays fully offline; this only runs on tap.
+Future<void> _openIqnexApps(BuildContext context) async {
+  final messenger = ScaffoldMessenger.of(context);
+  var opened = false;
+  try {
+    opened = await launchUrl(
+      _iqnexAppsUrl,
+      mode: LaunchMode.externalApplication,
+    );
+  } on Object {
+    opened = false;
+  }
+  if (!opened) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text("Couldn't open Google Play right now.")),
     );
   }
 }
