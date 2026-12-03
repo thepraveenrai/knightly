@@ -51,14 +51,14 @@ class PlayScreen extends ConsumerWidget {
         const SizedBox(height: Space.xl),
         const SectionHeader(title: 'Meet the bots'),
         SizedBox(
-          height: 132,
+          height: 148,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             clipBehavior: Clip.none,
             itemCount: Bots.all.length + 1,
             separatorBuilder: (_, _) => const SizedBox(width: Space.sm),
             itemBuilder: (context, i) {
-              // The ladder, then Tinker: the custom-rating bot.
+              // The ladder, then Knightly Engine at the player's chosen rating.
               final custom = i == Bots.all.length;
               final bot = custom
                   ? Bots.custom(ref.watch(customBotRatingProvider))
@@ -80,11 +80,19 @@ class PlayScreen extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      // Level and rating on separate lines, so long levels
+                      // ("Intermediate") never hide the rating.
                       Text(
-                        '${bot.level} · ${bot.rating}',
+                        bot.level,
                         style: text.bodySmall,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        '${bot.rating}',
+                        key: ValueKey('meet-rating-${bot.id}'),
+                        style: text.labelMedium,
+                        maxLines: 1,
                       ),
                     ],
                   ),

@@ -38,6 +38,10 @@ class _ComputerSetupScreenState extends ConsumerState<ComputerSetupScreen> {
     unawaited(
       ref.read(chessEngineProvider).newGame().catchError((Object _) {}),
     );
+    // Opened from the Knightly Engine card: bring its rating card into view.
+    if (_customSelected) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealPicker());
+    }
   }
 
   late BotProfile _bot = _initialBot();
@@ -53,6 +57,24 @@ class _ComputerSetupScreenState extends ConsumerState<ComputerSetupScreen> {
   }
 
   bool get _customSelected => Bots.isCustom(_bot.id);
+
+  /// The rating card under the Knightly Engine tile.
+  final _pickerKey = GlobalKey();
+
+  /// Scrolls the rating card into view (once it has finished expanding).
+  void _revealPicker({Duration after = Duration.zero}) {
+    Future<void>.delayed(after, () {
+      final target = _pickerKey.currentContext;
+      if (!mounted || target == null || !target.mounted) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.9,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: Motion.medium,
+        curve: Motion.curve,
+      );
+    });
+  }
 
   void _setCustomRating(int rating) {
     ref.read(customBotRatingProvider.notifier).set(rating);
@@ -80,85 +102,96 @@ class _ComputerSetupScreenState extends ConsumerState<ComputerSetupScreen> {
         child: Column(
           children: [
             Expanded(
-              child: ListView(
+              // Not lazy: the Knightly Engine rating card near the bottom
+              // must exist so it can be scrolled into view.
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
                   Space.gutter,
                   Space.xs,
                   Space.gutter,
                   Space.lg,
                 ),
-                children: [
-                  _SelectedBotHeader(bot: _bot),
-                  AnimatedSize(
-                    duration: Motion.medium,
-                    curve: Motion.curve,
-                    alignment: Alignment.topCenter,
-                    child: _customSelected
-                        ? _RatingPicker(
-                            rating: _bot.rating,
-                            onChanged: _setCustomRating,
-                          )
-                        : const SizedBox(width: double.infinity),
-                  ),
-                  const SizedBox(height: Space.lg),
-                  const SectionHeader(title: 'Choose your opponent'),
-                  for (final bot in Bots.all)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: Space.xs),
-                      child: _BotTile(
-                        bot: bot,
-                        selected: bot.id == _bot.id,
-                        onTap: () => setState(() => _bot = bot),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _SelectedBotHeader(bot: _bot),
+                    const SizedBox(height: Space.lg),
+                    const SectionHeader(title: 'Choose your opponent'),
+                    for (final bot in Bots.all)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: Space.xs),
+                        child: _BotTile(
+                          bot: bot,
+                          selected: bot.id == _bot.id,
+                          onTap: () => setState(() => _bot = bot),
+                        ),
+                      ),
+                    const SizedBox(height: Space.sm),
+                    const SectionHeader(title: 'Knightly Engine'),
+                    _BotTile(
+                      key: const ValueKey('bot-custom'),
+                      bot: _customSelected
+                          ? _bot
+                          : Bots.custom(ref.watch(customBotRatingProvider)),
+                      selected: _customSelected,
+                      onTap: () {
+                        setState(
+                          () => _bot = Bots.custom(
+                            ref.read(customBotRatingProvider),
+                          ),
+                        );
+                        _revealPicker(after: Motion.medium);
+                      },
+                    ),
+                    AnimatedSize(
+                      key: _pickerKey,
+                      duration: Motion.medium,
+                      curve: Motion.curve,
+                      alignment: Alignment.topCenter,
+                      child: _customSelected
+                          ? _RatingPicker(
+                              rating: _bot.rating,
+                              onChanged: _setCustomRating,
+                            )
+                          : const SizedBox(width: double.infinity),
+                    ),
+                    const SizedBox(height: Space.lg),
+                    const SectionHeader(title: 'Play as'),
+                    SegmentedButton<_ColorChoice>(
+                      segments: const [
+                        ButtonSegment(
+                          value: _ColorChoice.white,
+                          label: Text('White'),
+                        ),
+                        ButtonSegment(
+                          value: _ColorChoice.random,
+                          label: Text('Random'),
+                        ),
+                        ButtonSegment(
+                          value: _ColorChoice.black,
+                          label: Text('Black'),
+                        ),
+                      ],
+                      selected: {_color},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (s) =>
+                          setState(() => _color = s.first),
+                      style: SegmentedButton.styleFrom(
+                        selectedBackgroundColor: KnightlyColors.navy,
+                        selectedForegroundColor: KnightlyColors.ivory,
+                        side: const BorderSide(color: KnightlyColors.outline),
+                        textStyle: text.labelLarge,
+                        minimumSize: const Size(0, 48),
                       ),
                     ),
-                  const SizedBox(height: Space.sm),
-                  const SectionHeader(title: 'Custom opponent'),
-                  _BotTile(
-                    key: const ValueKey('bot-custom'),
-                    bot: _customSelected
-                        ? _bot
-                        : Bots.custom(ref.watch(customBotRatingProvider)),
-                    selected: _customSelected,
-                    onTap: () => setState(
-                      () =>
-                          _bot = Bots.custom(ref.read(customBotRatingProvider)),
+                    const SizedBox(height: Space.md),
+                    Text(
+                      'Hints and takebacks are always available — use them to '
+                      'learn. Everything runs on your device, no internet needed.',
+                      style: text.bodySmall,
                     ),
-                  ),
-                  const SizedBox(height: Space.lg),
-                  const SectionHeader(title: 'Play as'),
-                  SegmentedButton<_ColorChoice>(
-                    segments: const [
-                      ButtonSegment(
-                        value: _ColorChoice.white,
-                        label: Text('White'),
-                      ),
-                      ButtonSegment(
-                        value: _ColorChoice.random,
-                        label: Text('Random'),
-                      ),
-                      ButtonSegment(
-                        value: _ColorChoice.black,
-                        label: Text('Black'),
-                      ),
-                    ],
-                    selected: {_color},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (s) => setState(() => _color = s.first),
-                    style: SegmentedButton.styleFrom(
-                      selectedBackgroundColor: KnightlyColors.navy,
-                      selectedForegroundColor: KnightlyColors.ivory,
-                      side: const BorderSide(color: KnightlyColors.outline),
-                      textStyle: text.labelLarge,
-                      minimumSize: const Size(0, 48),
-                    ),
-                  ),
-                  const SizedBox(height: Space.md),
-                  Text(
-                    'Hints and takebacks are always available — use them to '
-                    'learn. Everything runs on your device, no internet needed.',
-                    style: text.bodySmall,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             Padding(

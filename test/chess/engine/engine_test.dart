@@ -397,7 +397,7 @@ void main() {
       expect(bot.id, 'custom-1650');
       expect(Bots.isCustom(bot.id), isTrue);
       final back = Bots.byId(bot.id);
-      expect((back.name, back.rating), ('Tinker', 1650));
+      expect((back.name, back.rating), ('Knightly Engine', 1650));
       // Out-of-range and off-step ratings are clamped and rounded.
       expect(Bots.custom(10).rating, Bots.customMin);
       expect(Bots.custom(9999).rating, Bots.customMax);

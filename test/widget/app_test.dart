@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -327,6 +328,30 @@ void main() {
     expect(find.text('Play Rook-ie'), findsOneWidget);
   });
 
+  testWidgets('every bot card shows its full rating', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Play').last);
+    await tester.pumpAndSettle();
+    final row = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('meet-pip')));
+    await tester.pumpAndSettle();
+    for (final bot in [...Bots.all, Bots.custom(1500)]) {
+      final rating = find.byKey(ValueKey('meet-rating-${bot.id}'));
+      await tester.scrollUntilVisible(rating, 200, scrollable: row);
+      expect(find.text('${bot.rating}'), findsWidgets);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: rating, matching: find.byType(RichText)),
+      );
+      expect(
+        paragraph.didExceedMaxLines,
+        isFalse,
+        reason: '${bot.name} rating is cut off',
+      );
+    }
+  });
+
   testWidgets('custom bot: pick a rating and play it', (tester) async {
     await pumpApp(tester);
     await tester.tap(find.text('Play').last);
@@ -334,7 +359,7 @@ void main() {
     final pip = find.byKey(const ValueKey('meet-pip'));
     await tester.ensureVisible(pip);
     await tester.pumpAndSettle();
-    // Tinker is last in the horizontal row of bots.
+    // Knightly Engine is last in the horizontal row of bots.
     final card = find.byKey(const ValueKey('meet-custom-1500'));
     final row = find.byWidgetPredicate(
       (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
@@ -344,7 +369,7 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('custom-rating')), findsOneWidget);
-    expect(find.text('Play Tinker (1500)'), findsOneWidget);
+    expect(find.text('Play Knightly Engine (1500)'), findsOneWidget);
 
     final up = find.byKey(const ValueKey('custom-rating-up'));
     await tester.ensureVisible(up);
@@ -352,11 +377,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(up);
     await tester.pumpAndSettle();
-    expect(find.text('Play Tinker (1600)'), findsOneWidget);
+    expect(find.text('Play Knightly Engine (1600)'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('start-computer-game')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Tinker'), findsWidgets);
+    expect(find.textContaining('Knightly Engine'), findsWidgets);
   });
 
   testWidgets('a move gives haptic feedback', (tester) async {

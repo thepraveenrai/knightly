@@ -44,7 +44,7 @@ const _tinkerLook = (_Look.tinker, Color(0xFF3E7C84));
 /// gently bobs and blinks.
 ///
 /// Every bot has its own character, from Pip the pawn to Knightfall the
-/// king; Tinker (the custom bot) is a little robot.
+/// king; Knightly Engine (any rating) is a little robot.
 class BotAvatar extends StatefulWidget {
   const BotAvatar({
     super.key,
@@ -735,7 +735,7 @@ class _CharacterPainter extends CustomPainter {
     _base(c, body);
   }
 
-  /// Tinker (custom bot): a friendly robot with a rating dial.
+  /// Knightly Engine (custom rating): a friendly robot with a rating dial.
   void _tinker(Canvas c, bool blink, double phase) {
     const body = KnightlyColors.ivory;
     // Antenna with a blinking light.

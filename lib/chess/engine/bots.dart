@@ -190,14 +190,14 @@ abstract final class Bots {
 
   static bool isCustom(String id) => id.startsWith(_customPrefix);
 
-  /// Tinker, the bot that plays at any rating the player picks. The rating
+  /// Knightly Engine: plays at any rating the player picks. The rating
   /// lives in the id (`custom-1650`), so saved games keep their strength.
   static BotProfile custom(int rating) {
     final r = clampCustom(rating);
     return BotProfile(
       id: '$_customPrefix$r',
-      name: 'Tinker',
-      level: 'Custom',
+      name: 'Knightly Engine',
+      level: 'Any rating',
       rating: r,
       tagline:
           'Set any rating from $customMin to $customMax and play at '
