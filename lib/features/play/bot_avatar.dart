@@ -5,21 +5,46 @@ import 'package:material_ui/material_ui.dart';
 import '../../chess/chess.dart';
 import '../../core/theme/knightly_colors.dart';
 
-/// Bot portrait backgrounds, light to dark as strength rises.
-const _botTints = [
-  KnightlyColors.goldSoft,
-  KnightlyColors.gold,
-  KnightlyColors.success,
-  KnightlyColors.slate,
-  KnightlyColors.navySoft,
-  KnightlyColors.navy,
-];
+/// Which character a bot is drawn as.
+enum _Look {
+  pip,
+  rookie,
+  pawnelope,
+  ada,
+  fork,
+  gambit,
+  castellan,
+  duchess,
+  baron,
+  knightfall,
+  tinker,
+}
+
+/// Each bot's character and portrait background (light to dark as strength
+/// rises).
+const _looks = <String, (_Look, Color)>{
+  'pip': (_Look.pip, KnightlyColors.goldSoft),
+  'rookie': (_Look.rookie, KnightlyColors.gold),
+  'pawnelope': (_Look.pawnelope, Color(0xFFE7B8A6)),
+  'ada': (_Look.ada, KnightlyColors.success),
+  'fork': (_Look.fork, Color(0xFF6D8DAE)),
+  'gambit': (_Look.gambit, KnightlyColors.slate),
+  'castellan': (_Look.castellan, Color(0xFF7D604A)),
+  'duchess': (_Look.duchess, KnightlyColors.navySoft),
+  'baron': (_Look.baron, Color(0xFF5A3D5F)),
+  'knightfall': (_Look.knightfall, KnightlyColors.navy),
+};
+
+const _tinkerLook = (_Look.tinker, Color(0xFF3E7C84));
+
+(_Look, Color) _lookFor(BotProfile bot) =>
+    Bots.isCustom(bot.id) ? _tinkerLook : _looks[bot.id] ?? _looks['pip']!;
 
 /// A bot's animated character portrait: a chess-piece character that
 /// gently bobs and blinks.
 ///
-/// Pip is a pawn, Rook-ie a rook, Bishop Ada a bishop, Sir Gambit a knight,
-/// The Duchess a queen and Knightfall a king.
+/// Every bot has its own character, from Pip the pawn to Knightfall the
+/// king; Tinker (the custom bot) is a little robot.
 class BotAvatar extends StatefulWidget {
   const BotAvatar({
     super.key,
@@ -61,7 +86,7 @@ class _BotAvatarState extends State<BotAvatar>
 
   @override
   Widget build(BuildContext context) {
-    final index = Bots.all.indexWhere((b) => b.id == widget.bot.id).clamp(0, 5);
+    final (look, tint) = _lookFor(widget.bot);
     final size = widget.size;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return Semantics(
@@ -72,7 +97,7 @@ class _BotAvatarState extends State<BotAvatar>
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: _botTints[index],
+          color: tint,
           borderRadius: BorderRadius.circular(size * 0.32),
           border: Border.all(
             color: widget.active ? KnightlyColors.gold : Colors.transparent,
@@ -83,7 +108,7 @@ class _BotAvatarState extends State<BotAvatar>
         child: RepaintBoundary(
           child: CustomPaint(
             painter: _CharacterPainter(
-              character: index,
+              look: look,
               idle: reduceMotion ? const AlwaysStoppedAnimation(0.25) : _idle,
             ),
           ),
@@ -94,10 +119,10 @@ class _BotAvatarState extends State<BotAvatar>
 }
 
 class _CharacterPainter extends CustomPainter {
-  _CharacterPainter({required this.character, required this.idle})
+  _CharacterPainter({required this.look, required this.idle})
     : super(repaint: idle);
 
-  final int character;
+  final _Look look;
   final Animation<double> idle;
 
   static const _ink = KnightlyColors.navy;
@@ -107,7 +132,7 @@ class _CharacterPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final t = idle.value;
     // Each character moves on its own beat so a row of them never syncs.
-    final phase = (t + character * 0.37) % 1.0;
+    final phase = (t + look.index * 0.37) % 1.0;
     final bob = math.sin(phase * 2 * math.pi) * 2.2;
     final blink = phase > 0.62 && phase < 0.66;
 
@@ -115,19 +140,29 @@ class _CharacterPainter extends CustomPainter {
     canvas.scale(size.width / 100, size.height / 100);
     // Characters stand slightly below centre, feet just off the frame.
     canvas.translate(0, 8 + bob);
-    switch (character) {
-      case 0:
+    switch (look) {
+      case _Look.pip:
         _pawn(canvas, blink, phase);
-      case 1:
+      case _Look.rookie:
         _rook(canvas, blink);
-      case 2:
+      case _Look.pawnelope:
+        _pawnelope(canvas, blink, phase);
+      case _Look.ada:
         _bishop(canvas, blink);
-      case 3:
+      case _Look.fork:
+        _professor(canvas, blink);
+      case _Look.gambit:
         _knight(canvas, blink);
-      case 4:
+      case _Look.castellan:
+        _castellan(canvas, blink, phase);
+      case _Look.duchess:
         _queen(canvas, blink);
-      default:
+      case _Look.baron:
+        _baron(canvas, blink);
+      case _Look.knightfall:
         _king(canvas, blink, phase);
+      case _Look.tinker:
+        _tinker(canvas, blink, phase);
     }
     canvas.restore();
   }
@@ -208,19 +243,25 @@ class _CharacterPainter extends CustomPainter {
   // ── Characters ───────────────────────────────────────────────────────────
 
   /// Pip: a little pawn with a sprout on top (just starting out).
-  void _pawn(Canvas c, bool blink, double phase) {
+  void _pawn(Canvas c, bool blink, double phase, {bool sprout = true}) {
     const body = KnightlyColors.ivory;
-    // Sprout sways.
-    final sway = math.sin(phase * 4 * math.pi) * 2;
-    c.drawLine(const Offset(50, 20), Offset(50 + sway, 11), _stroke(_ink, 2.4));
-    c.save();
-    c.translate(50 + sway, 11);
-    c.rotate(-0.6);
-    c.drawOval(
-      Rect.fromCenter(center: const Offset(5, 0), width: 11, height: 6),
-      _fill(KnightlyColors.success),
-    );
-    c.restore();
+    if (sprout) {
+      // Sprout sways.
+      final sway = math.sin(phase * 4 * math.pi) * 2;
+      c.drawLine(
+        const Offset(50, 20),
+        Offset(50 + sway, 11),
+        _stroke(_ink, 2.4),
+      );
+      c.save();
+      c.translate(50 + sway, 11);
+      c.rotate(-0.6);
+      c.drawOval(
+        Rect.fromCenter(center: const Offset(5, 0), width: 11, height: 6),
+        _fill(KnightlyColors.success),
+      );
+      c.restore();
+    }
 
     _shape(
       c,
@@ -249,8 +290,13 @@ class _CharacterPainter extends CustomPainter {
   }
 
   /// Rook-ie: a sturdy little tower.
-  void _rook(Canvas c, bool blink) {
-    const body = KnightlyColors.ivory;
+  void _rook(
+    Canvas c,
+    bool blink, {
+    Color body = KnightlyColors.ivory,
+    bool bricks = true,
+    bool smile = true,
+  }) {
     _shape(
       c,
       Path()
@@ -276,8 +322,14 @@ class _CharacterPainter extends CustomPainter {
       body,
     );
     // Brick line.
-    c.drawLine(const Offset(36, 64), const Offset(64, 64), _stroke(_ink, 1.6));
-    _face(c, const Offset(50, 46), blink: blink, spread: 7);
+    if (bricks) {
+      c.drawLine(
+        const Offset(36, 64),
+        const Offset(64, 64),
+        _stroke(_ink, 1.6),
+      );
+    }
+    _face(c, const Offset(50, 46), blink: blink, spread: 7, smile: smile);
     _base(c, body);
   }
 
@@ -328,7 +380,7 @@ class _CharacterPainter extends CustomPainter {
   }
 
   /// Sir Gambit: a bold knight with a golden mane.
-  void _knight(Canvas c, bool blink) {
+  void _knight(Canvas c, bool blink, {Color mane = KnightlyColors.gold}) {
     const body = KnightlyColors.ivory;
     final head = Path()
       ..moveTo(68, 80)
@@ -349,7 +401,7 @@ class _CharacterPainter extends CustomPainter {
         ..moveTo(55, 18)
         ..cubicTo(64, 23, 69, 34, 68, 48)
         ..cubicTo(67, 60, 64, 70, 66, 78),
-      _stroke(KnightlyColors.gold, 5),
+      _stroke(mane, 5),
     );
     // Ear.
     _shape(
@@ -505,7 +557,253 @@ class _CharacterPainter extends CustomPainter {
     _base(c, body, line: line);
   }
 
+  /// Pawnelope: a pawn with a ribbon bow and a swinging ponytail.
+  void _pawnelope(Canvas c, bool blink, double phase) {
+    // Ponytail behind the head.
+    final swing = math.sin(phase * 2 * math.pi) * 3;
+    _shape(
+      c,
+      Path()
+        ..moveTo(60, 26)
+        ..quadraticBezierTo(74 + swing, 30, 70 + swing, 50)
+        ..quadraticBezierTo(66, 38, 58, 34)
+        ..close(),
+      const Color(0xFF8A5A3C),
+    );
+    _pawn(c, blink, phase, sprout: false);
+    // Bow on top.
+    const ribbon = Color(0xFFD0505A);
+    _shape(
+      c,
+      Path()
+        ..moveTo(50, 21)
+        ..lineTo(39, 15)
+        ..lineTo(40, 27)
+        ..close(),
+      ribbon,
+    );
+    _shape(
+      c,
+      Path()
+        ..moveTo(50, 21)
+        ..lineTo(61, 15)
+        ..lineTo(60, 27)
+        ..close(),
+      ribbon,
+    );
+    _shape(
+      c,
+      Path()..addOval(Rect.fromCircle(center: const Offset(50, 21), radius: 3)),
+      ribbon,
+    );
+  }
+
+  /// Professor Fork: a scholarly knight in a mortarboard and spectacles.
+  void _professor(Canvas c, bool blink) {
+    _knight(c, blink, mane: KnightlyColors.slate);
+    // Spectacles around the eye.
+    final glasses = _stroke(_ink, 1.8);
+    c
+      ..drawCircle(const Offset(44, 31), 5.5, glasses)
+      ..drawLine(const Offset(49.5, 31), const Offset(56, 28), glasses);
+    // Mortarboard with a tassel.
+    _shape(
+      c,
+      Path()
+        ..moveTo(32, 12)
+        ..lineTo(54, 4)
+        ..lineTo(72, 12)
+        ..lineTo(50, 20)
+        ..close(),
+      _ink,
+      line: _ink,
+    );
+    c
+      ..drawRect(const Rect.fromLTRB(44, 15, 60, 21), _fill(_ink))
+      ..drawLine(
+        const Offset(52, 12),
+        const Offset(68, 16),
+        _stroke(KnightlyColors.gold, 1.8),
+      )
+      ..drawLine(
+        const Offset(68, 16),
+        const Offset(68, 26),
+        _stroke(KnightlyColors.gold, 1.8),
+      )
+      ..drawCircle(const Offset(68, 27), 2, _fill(KnightlyColors.gold));
+  }
+
+  /// Castellan: an armoured stone rook with a pennant and a shield.
+  void _castellan(Canvas c, bool blink, double phase) {
+    // Pennant flutters.
+    final flutter = math.sin(phase * 6 * math.pi) * 2;
+    c.drawLine(const Offset(50, 14), const Offset(50, -1), _stroke(_ink, 2.2));
+    _shape(
+      c,
+      Path()
+        ..moveTo(51, 0)
+        ..quadraticBezierTo(58, 1 + flutter, 65, 3)
+        ..quadraticBezierTo(58, 6 - flutter, 51, 8)
+        ..close(),
+      KnightlyColors.danger,
+    );
+    _rook(c, blink, body: const Color(0xFFD8CCB6), bricks: false, smile: false);
+    // Determined brows and a firm mouth.
+    final line = _stroke(_ink, 2);
+    c
+      ..drawLine(const Offset(39, 39), const Offset(46, 41), line)
+      ..drawLine(const Offset(61, 39), const Offset(54, 41), line)
+      ..drawLine(const Offset(46, 53), const Offset(54, 53), line);
+    // Shield.
+    _shape(
+      c,
+      Path()
+        ..moveTo(43, 59)
+        ..lineTo(57, 59)
+        ..lineTo(57, 66)
+        ..quadraticBezierTo(57, 72, 50, 75)
+        ..quadraticBezierTo(43, 72, 43, 66)
+        ..close(),
+      KnightlyColors.gold,
+    );
+  }
+
+  /// Baron Zugzwang: a distinguished king with a monocle and moustache.
+  void _baron(Canvas c, bool blink) {
+    const body = KnightlyColors.ivory;
+    _shape(
+      c,
+      Path()
+        ..moveTo(36, 40)
+        ..lineTo(64, 40)
+        ..quadraticBezierTo(62, 64, 70, 80)
+        ..lineTo(30, 80)
+        ..quadraticBezierTo(38, 64, 36, 40)
+        ..close(),
+      body,
+    );
+    // Crown: band with three points.
+    _shape(
+      c,
+      Path()
+        ..moveTo(30, 41)
+        ..lineTo(29, 22)
+        ..lineTo(39, 31)
+        ..lineTo(50, 17)
+        ..lineTo(61, 31)
+        ..lineTo(71, 22)
+        ..lineTo(70, 41)
+        ..close(),
+      KnightlyColors.gold,
+    );
+    c.drawCircle(const Offset(50, 33), 3, _fill(KnightlyColors.danger));
+    _face(
+      c,
+      const Offset(50, 53),
+      blink: blink,
+      spread: 6,
+      eye: 2.5,
+      cheeks: false,
+      smile: false,
+    );
+    // Monocle with its chain.
+    c
+      ..drawCircle(const Offset(56, 53), 5, _stroke(KnightlyColors.goldDeep, 2))
+      ..drawPath(
+        Path()
+          ..moveTo(60, 56)
+          ..quadraticBezierTo(64, 64, 61, 70),
+        _stroke(KnightlyColors.goldDeep, 1.2),
+      );
+    // Curled moustache.
+    final tache = _stroke(_ink, 2.6);
+    c
+      ..drawPath(
+        Path()
+          ..moveTo(50, 60)
+          ..quadraticBezierTo(45, 64, 40, 60)
+          ..quadraticBezierTo(39, 58, 41, 57),
+        tache,
+      )
+      ..drawPath(
+        Path()
+          ..moveTo(50, 60)
+          ..quadraticBezierTo(55, 64, 60, 60)
+          ..quadraticBezierTo(61, 58, 59, 57),
+        tache,
+      );
+    _base(c, body);
+  }
+
+  /// Tinker (custom bot): a friendly robot with a rating dial.
+  void _tinker(Canvas c, bool blink, double phase) {
+    const body = KnightlyColors.ivory;
+    // Antenna with a blinking light.
+    c.drawLine(const Offset(50, 18), const Offset(50, 8), _stroke(_ink, 2.4));
+    final on = math.sin(phase * 4 * math.pi) > 0;
+    c.drawCircle(
+      const Offset(50, 7),
+      4,
+      _fill(on ? KnightlyColors.warning : KnightlyColors.goldSoft),
+    );
+    c.drawCircle(const Offset(50, 7), 4, _stroke(_ink, 2));
+    // Body.
+    _shape(
+      c,
+      Path()
+        ..addRRect(RRect.fromLTRBR(34, 52, 66, 80, const Radius.circular(5))),
+      body,
+    );
+    // Dial: the needle sweeps, like choosing a rating.
+    const dial = Offset(50, 66);
+    c.drawArc(
+      Rect.fromCircle(center: dial, radius: 8),
+      math.pi,
+      math.pi,
+      false,
+      _stroke(_ink, 2),
+    );
+    final angle =
+        math.pi +
+        (0.2 + 0.6 * (0.5 + 0.5 * math.sin(phase * 2 * math.pi))) * math.pi;
+    c.drawLine(
+      dial,
+      dial + Offset(math.cos(angle) * 7, math.sin(angle) * 7),
+      _stroke(KnightlyColors.danger, 2),
+    );
+    // Head with ear bolts.
+    for (final x in [28.0, 72.0]) {
+      c.drawCircle(Offset(x, 35), 3.5, _fill(KnightlyColors.slate));
+    }
+    _shape(
+      c,
+      Path()
+        ..addRRect(RRect.fromLTRBR(30, 18, 70, 51, const Radius.circular(9))),
+      body,
+    );
+    // Screen eyes.
+    for (final x in [42.0, 58.0]) {
+      final r = blink
+          ? Rect.fromCenter(center: Offset(x, 32), width: 8, height: 2)
+          : Rect.fromCenter(center: Offset(x, 32), width: 7, height: 9);
+      c.drawRRect(
+        RRect.fromRectAndRadius(r, const Radius.circular(2)),
+        _fill(const Color(0xFF2B8C96)),
+      );
+    }
+    // Grille mouth.
+    final grille = _stroke(_ink, 1.6);
+    c.drawRRect(
+      RRect.fromLTRBR(42, 40, 58, 46, const Radius.circular(2)),
+      grille,
+    );
+    for (final x in [46.0, 50.0, 54.0]) {
+      c.drawLine(Offset(x, 40), Offset(x, 46), grille);
+    }
+    _base(c, body);
+  }
+
   @override
   bool shouldRepaint(_CharacterPainter old) =>
-      old.character != character || old.idle != idle;
+      old.look != look || old.idle != idle;
 }

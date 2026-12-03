@@ -327,6 +327,38 @@ void main() {
     expect(find.text('Play Rook-ie'), findsOneWidget);
   });
 
+  testWidgets('custom bot: pick a rating and play it', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Play').last);
+    await tester.pumpAndSettle();
+    final pip = find.byKey(const ValueKey('meet-pip'));
+    await tester.ensureVisible(pip);
+    await tester.pumpAndSettle();
+    // Tinker is last in the horizontal row of bots.
+    final card = find.byKey(const ValueKey('meet-custom-1500'));
+    final row = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+    );
+    await tester.scrollUntilVisible(card, 300, scrollable: row);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('custom-rating')), findsOneWidget);
+    expect(find.text('Play Tinker (1500)'), findsOneWidget);
+
+    final up = find.byKey(const ValueKey('custom-rating-up'));
+    await tester.ensureVisible(up);
+    await tester.tap(up);
+    await tester.pumpAndSettle();
+    await tester.tap(up);
+    await tester.pumpAndSettle();
+    expect(find.text('Play Tinker (1600)'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('start-computer-game')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Tinker'), findsWidgets);
+  });
+
   testWidgets('a move gives haptic feedback', (tester) async {
     final calls = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

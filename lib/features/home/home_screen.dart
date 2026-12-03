@@ -102,7 +102,7 @@ class _QuickPlayCard extends StatelessWidget {
               ),
               const SizedBox(height: Space.xxs),
               Text(
-                'Six bots from beginner to master,\nall on your device.',
+                'Ten bots plus one at any rating,\nall on your device.',
                 style: text.bodyMedium?.copyWith(
                   color: KnightlyColors.ivory.withValues(alpha: 0.72),
                 ),

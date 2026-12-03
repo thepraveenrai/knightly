@@ -1,19 +1,21 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../chess/chess.dart';
 import '../../core/theme/knightly_spacing.dart';
+import '../../data/settings.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/knightly_card.dart';
 import '../home/continue_game_card.dart';
 import 'bot_avatar.dart';
 
-class PlayScreen extends StatelessWidget {
+class PlayScreen extends ConsumerWidget {
   const PlayScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     return TabPage(
       title: 'Play',
@@ -24,8 +26,9 @@ class PlayScreen extends StatelessWidget {
           icon: Icons.memory_rounded,
           title: 'Play the Computer',
           description:
-              'Six bots from first-steps friendly to master strength, with '
-              'hints that explain the best move. Fully offline.',
+              'Ten bots from first-steps friendly to master strength, plus '
+              'a custom bot at any rating. Hints explain the best move. '
+              'Fully offline.',
           action: FilledButton(
             key: const ValueKey('open-computer-setup'),
             onPressed: () => context.push(Routes.computerSetup),
@@ -52,10 +55,14 @@ class PlayScreen extends StatelessWidget {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             clipBehavior: Clip.none,
-            itemCount: Bots.all.length,
+            itemCount: Bots.all.length + 1,
             separatorBuilder: (_, _) => const SizedBox(width: Space.sm),
             itemBuilder: (context, i) {
-              final bot = Bots.all[i];
+              // The ladder, then Tinker: the custom-rating bot.
+              final custom = i == Bots.all.length;
+              final bot = custom
+                  ? Bots.custom(ref.watch(customBotRatingProvider))
+                  : Bots.all[i];
               return SizedBox(
                 width: 116,
                 child: KnightlyCard(

@@ -386,6 +386,34 @@ void main() {
       expect(Bots.all.map((b) => b.id).toSet(), hasLength(Bots.all.length));
       expect(Bots.byId('nope'), Bots.all.first);
     });
+
+    test('ladder includes the 1000, 1400, 1800 and 2200 bots', () {
+      final ratings = Bots.all.map((b) => b.rating).toSet();
+      expect(ratings, containsAll([1000, 1400, 1800, 2200]));
+    });
+
+    test('custom bot keeps its rating in the id', () {
+      final bot = Bots.custom(1650);
+      expect(bot.id, 'custom-1650');
+      expect(Bots.isCustom(bot.id), isTrue);
+      final back = Bots.byId(bot.id);
+      expect((back.name, back.rating), ('Tinker', 1650));
+      // Out-of-range and off-step ratings are clamped and rounded.
+      expect(Bots.custom(10).rating, Bots.customMin);
+      expect(Bots.custom(9999).rating, Bots.customMax);
+      expect(Bots.custom(1623).rating, 1600);
+      expect(Bots.byId('custom-junk').rating, Bots.customDefault);
+    });
+
+    test('custom style: human-like when weak, Elo limiter when strong', () {
+      expect(Bots.styleFor(600), isA<HumanizedStyle>());
+      final strong = Bots.styleFor(2400) as EloStyle;
+      expect(strong.elo, 2400);
+      final weak = Bots.styleFor(400) as HumanizedStyle;
+      final better = Bots.styleFor(1200) as HumanizedStyle;
+      expect(better.blunderChance, lessThan(weak.blunderChance));
+      expect(better.depth, greaterThan(weak.depth));
+    });
   });
 
   group('ChessGame UCI helpers', () {

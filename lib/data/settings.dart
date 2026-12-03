@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../chess/chess.dart';
 import '../chessboard/piece_colors.dart';
 import '../chessboard/piece_set.dart';
 import '../core/theme/board_theme.dart';
@@ -177,3 +178,27 @@ final boardSettingsProvider =
     NotifierProvider<BoardSettingsController, BoardSettings>(
       BoardSettingsController.new,
     );
+
+/// The custom bot's last chosen rating, remembered between sessions.
+final customBotRatingProvider = NotifierProvider<CustomBotRating, int>(
+  CustomBotRating.new,
+);
+
+class CustomBotRating extends Notifier<int> {
+  static const key = 'customBotRating';
+
+  @override
+  int build() {
+    final saved = int.tryParse(
+      ref.read(settingsStoreProvider).getString(key) ?? '',
+    );
+    return Bots.clampCustom(saved ?? Bots.customDefault);
+  }
+
+  void set(int rating) {
+    final r = Bots.clampCustom(rating);
+    if (r == state) return;
+    state = r;
+    unawaited(ref.read(settingsStoreProvider).setString(key, '$r'));
+  }
+}
